@@ -95,6 +95,16 @@
             "md": 12,
             "lg": 12,
             "xl": 12
+        },
+        "webComponents": {
+            "type": "checkbox",
+            "label": "Allow web components of other adapters",
+            "help": "Cards with charts, maps, calendars and more from other adapters (e.g. echarts). Their code runs in the app and can read and switch the states chosen in a card and everything of its own adapter. As long as there is no login, anyone on the network can use them.",
+            "xs": 12,
+            "sm": 12,
+            "md": 12,
+            "lg": 12,
+            "xl": 12
         }
     }
 }

@@ -59,6 +59,13 @@ Der `release-guard` im Workflow prüft die Regeln oben maschinell: Ändert ein P
 - Die ausführliche deutsche Beschreibung (`docs/de/README.md`) enthält keine Installation aus GitHub und keine
   Entwickler-Befehle; diese stehen in `DEVELOPMENT.md`.
 
+## Web-Components anderer Adapter
+
+- Standardmäßig aus (Instanz-Einstellung `webComponents`). Jede Anfrage einer Karte läuft über
+  `src/lib/webComponentGateway.ts` und wird gegen `WidgetScope` (`src/lib/webComponents.ts`) geprüft – neue
+  Freigaben dort ergänzen und testen (`webComponents.test.ts`), nie am Gateway vorbei.
+- Ausprobieren mit echten Komponenten: `SMARTVIS_WC="echarts=<pfad>/admin" npm run demo` (siehe `DEVELOPMENT.md`).
+
 ## Verteilung über npm
 
 SmartVis wird über npm und das ioBroker-Repository verteilt (Parameter `npm-package: true` im zentralen Workflow):

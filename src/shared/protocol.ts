@@ -484,6 +484,50 @@ export interface SvUiSettings {
     hideNoRoomHint?: boolean;
     /** Anordnung der Bereiche je Ansicht (z. B. "energy", "home.main") */
     views?: Record<string, SvViewLayout>;
+    /** Karten mit Web-Components anderer Adapter (Startseite) */
+    widgets?: SvWidget[];
+}
+
+/** Wert einer Einstellung einer Web-Component */
+export type SvWidgetSetting = string | number | boolean;
+
+/**
+ * Karte mit einer Web-Component eines anderen Adapters (@iobroker/web-components), z. B. ein echarts-Diagramm.
+ * Reihenfolge, Ausblenden und Breite laufen über die Anordnung der Ansicht (Schlüssel "wc.<id>").
+ */
+export interface SvWidget {
+    /** Stabile Kennung, z. B. "w1a2b3c4d" */
+    id: string;
+    /** Adapter, der die Komponente mitbringt, z. B. "echarts" */
+    adapter: string;
+    /** Name des Custom Elements, z. B. "iob-echarts-chart" */
+    tag: string;
+    /** Überschrift der Karte (optional) */
+    title?: string;
+    /** Höhe in px (sonst die Wunschgröße der Komponente) */
+    height?: number;
+    /** Werte der Einstellungen laut Manifest */
+    settings: Record<string, SvWidgetSetting>;
+}
+
+export const WIDGET_KEY_PREFIX = 'wc.';
+export const WIDGET_MIN_HEIGHT = 80;
+export const WIDGET_MAX_HEIGHT = 1200;
+
+/** Text in einer oder mehreren Sprachen (wie common.name) */
+export type SvText = string | Record<string, string>;
+
+/** Web-Component eines installierten Adapters (Kurzform des Manifests; das Manifest lädt die App bei Bedarf) */
+export interface SvWebComponent {
+    adapter: string;
+    tag: string;
+    name: SvText;
+    description?: SvText;
+    /** URL des Manifests, z. B. "adapter/echarts/webcomponents/echarts-chart.json" (relativ zur App) */
+    manifestUrl: string;
+    /** URL des Bildes (relativ zur App) */
+    icon?: string;
+    size?: { width: number; height: number; noResize?: boolean };
 }
 
 /** Breite einer Karte im Desktop-Raster */
@@ -560,7 +604,10 @@ export type SvEdit =
           /** Breite einer Karte setzen (null = Standard); widths: null setzt alle zurück */
           width?: { key: string; width: SvCardWidth | null };
           widths?: null;
-      };
+      }
+    /** Karte mit Web-Component anlegen oder ändern (gleiche id) */
+    | { kind: 'widget'; widget: SvWidget }
+    | { kind: 'removeWidget'; id: string };
 
 /** Szene einer Hue-Gruppe (Knopf-State, wird mit true ausgelöst) */
 export interface SvScene {
@@ -680,6 +727,8 @@ export interface SvModel {
     ui?: SvUiSettings;
     /** Eigenes Endgerät und andere Geräte mit eigenen Anpassungen */
     client?: SvClientInfo;
+    /** Web-Components der installierten Adapter; fehlt, wenn sie in der Instanz nicht erlaubt sind */
+    webComponents?: SvWebComponent[];
 }
 
 export interface SvStateValue {
@@ -735,7 +784,12 @@ export type ServerMessage =
     | { t: 'states'; states: Record<string, SvStateValue | null> }
     | { t: 'error'; message: string }
     | { t: 'history'; reqId: number; points: [number, number][]; error?: string }
-    | { t: 'diagnose'; reqId: number; report?: SvDiagnosis; error?: string };
+    | { t: 'diagnose'; reqId: number; report?: SvDiagnosis; error?: string }
+    /** Antwort auf eine Anfrage einer Web-Component */
+    | { t: 'wc'; reqId: number; result?: unknown; error?: string }
+    /** Geänderter State bzw. geändertes Objekt, das eine Web-Component abonniert hat */
+    | { t: 'wcState'; id: string; state: SvRawState | null }
+    | { t: 'wcObject'; id: string; obj: unknown };
 
 /** Nachrichten Client → Server */
 export type ClientMessage =
@@ -747,4 +801,35 @@ export type ClientMessage =
     | { t: 'history'; reqId: number; id: string; range: SvHistoryRange }
     /** Diagnose der Erkennung anfordern (Mehr → Erkennung) */
     | { t: 'diagnose'; reqId: number }
+    /** Anfrage einer Web-Component (über die Socket-Nachbildung der App) */
+    | { t: 'wc'; reqId: number; request: SvWcRequest }
     | { t: 'ping' };
+
+/** State, wie ihn eine Web-Component bekommt (wie ioBroker.State) */
+export interface SvRawState {
+    val: ioBrokerValue;
+    ack: boolean;
+    ts: number;
+    lc: number;
+    q?: number;
+    from?: string;
+    c?: string;
+}
+
+/**
+ * Anfragen einer Web-Component. widget = Kennung der Karte; der Server erlaubt nur, was zu dieser Karte gehört.
+ * Die Editor-Anfragen (find, editorSendTo) gehen nur im Bearbeiten-Modus.
+ */
+export type SvWcRequest =
+    | { op: 'getState'; widget: string; id: string }
+    | { op: 'setState'; widget: string; id: string; val: ioBrokerValue; ack?: boolean }
+    | { op: 'getObject'; widget: string; id: string }
+    | { op: 'subscribeState'; widget: string; ids: string[] }
+    | { op: 'unsubscribeState'; widget: string; ids: string[] }
+    | { op: 'subscribeObject'; widget: string; ids: string[] }
+    | { op: 'unsubscribeObject'; widget: string; ids: string[] }
+    | { op: 'getHistory'; widget: string; id: string; options: Record<string, unknown> }
+    | { op: 'getObjectView'; widget: string; type: string; start?: string; end?: string }
+    | { op: 'sendTo'; widget: string; instance: string; command: string; data?: unknown }
+    | { op: 'find'; adapter: string; types?: string[]; root?: string; query: string }
+    | { op: 'editorSendTo'; adapter: string; tag: string; instance: string; command: string; data?: unknown };

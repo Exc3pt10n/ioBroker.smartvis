@@ -9,6 +9,11 @@ import {
     type SvRoom,
     type SvUiSettings,
     type SvViewLayout,
+    type SvWidget,
+    type SvWidgetSetting,
+    WIDGET_KEY_PREFIX,
+    WIDGET_MAX_HEIGHT,
+    WIDGET_MIN_HEIGHT,
 } from '../shared/protocol';
 import { slug } from './rooms';
 
@@ -84,6 +89,70 @@ function parseViews(raw: unknown): Record<string, SvViewLayout> | undefined {
     return Object.keys(views).length ? views : undefined;
 }
 
+const MAX_WIDGETS = 30;
+const MAX_SETTINGS = 100;
+const WIDGET_ID = /^w[a-z0-9]{4,16}$/;
+const ADAPTER_NAME = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+const ELEMENT_TAG = /^[a-z][a-z0-9._]*-[a-z0-9._-]*$/;
+const SETTING_KEY = /^[A-Za-z_$][A-Za-z0-9_$.-]{0,63}$/;
+
+/** Karte mit Web-Component prüfen und bereinigen; null = ungültig */
+export function parseWidget(raw: unknown): SvWidget | null {
+    if (!raw || typeof raw !== 'object') {
+        return null;
+    }
+    const w = raw as Partial<SvWidget>;
+    if (
+        typeof w.id !== 'string' ||
+        !WIDGET_ID.test(w.id) ||
+        typeof w.adapter !== 'string' ||
+        !ADAPTER_NAME.test(w.adapter) ||
+        typeof w.tag !== 'string' ||
+        w.tag.length > 100 ||
+        !ELEMENT_TAG.test(w.tag)
+    ) {
+        return null;
+    }
+    const settings: Record<string, SvWidgetSetting> = {};
+    if (w.settings && typeof w.settings === 'object' && !Array.isArray(w.settings)) {
+        for (const [key, value] of Object.entries(w.settings).slice(0, MAX_SETTINGS)) {
+            if (!SETTING_KEY.test(key)) {
+                continue;
+            }
+            if (typeof value === 'string') {
+                settings[key] = value.slice(0, 2000);
+            } else if ((typeof value === 'number' && Number.isFinite(value)) || typeof value === 'boolean') {
+                settings[key] = value;
+            }
+        }
+    }
+    const widget: SvWidget = { id: w.id, adapter: w.adapter, tag: w.tag, settings };
+    const title = cleanName(w.title);
+    if (title) {
+        widget.title = title;
+    }
+    if (typeof w.height === 'number' && Number.isFinite(w.height)) {
+        widget.height = Math.round(Math.min(WIDGET_MAX_HEIGHT, Math.max(WIDGET_MIN_HEIGHT, w.height)));
+    }
+    return widget;
+}
+
+function parseWidgets(raw: unknown): SvWidget[] | undefined {
+    if (!Array.isArray(raw)) {
+        return undefined;
+    }
+    const seen = new Set<string>();
+    const widgets: SvWidget[] = [];
+    for (const entry of raw) {
+        const widget = parseWidget(entry);
+        if (widget && !seen.has(widget.id) && widgets.length < MAX_WIDGETS) {
+            seen.add(widget.id);
+            widgets.push(widget);
+        }
+    }
+    return widgets.length ? widgets : undefined;
+}
+
 /** Nur bekannte Einstellungen übernehmen */
 function parseUi(raw: unknown): SvUiSettings | undefined {
     if (!raw || typeof raw !== 'object') {
@@ -96,6 +165,10 @@ function parseUi(raw: unknown): SvUiSettings | undefined {
     const views = parseViews((raw as SvUiSettings).views);
     if (views) {
         ui.views = views;
+    }
+    const widgets = parseWidgets((raw as SvUiSettings).widgets);
+    if (widgets) {
+        ui.widgets = widgets;
     }
     return Object.keys(ui).length ? ui : undefined;
 }
@@ -270,6 +343,39 @@ export function applyEdit(current: SvOverrides, edit: SvEdit): SvOverrides {
             }
             views[edit.view] = layout;
             o.ui = { ...o.ui, views };
+            break;
+        }
+        case 'widget': {
+            const widget = parseWidget(edit.widget);
+            if (!widget) {
+                throw new Error(t('Invalid card'));
+            }
+            const widgets = [...(o.ui?.widgets || [])];
+            const index = widgets.findIndex(w => w.id === widget.id);
+            if (index >= 0) {
+                widgets[index] = widget;
+            } else if (widgets.length >= MAX_WIDGETS) {
+                throw new Error(t('No more than {n} cards are possible', { n: MAX_WIDGETS }));
+            } else {
+                widgets.push(widget);
+            }
+            o.ui = { ...o.ui, widgets };
+            break;
+        }
+        case 'removeWidget': {
+            const key = `${WIDGET_KEY_PREFIX}${edit.id}`;
+            const views: Record<string, SvViewLayout> = {};
+            // Auch aus Reihenfolge, ausgeblendeten Bereichen und Breiten aller Ansichten entfernen
+            for (const [view, layout] of Object.entries(o.ui?.views || {})) {
+                const widths = { ...layout.widths };
+                delete widths[key];
+                views[view] = {
+                    order: layout.order?.filter(k => k !== key),
+                    hidden: layout.hidden?.filter(k => k !== key),
+                    widths,
+                };
+            }
+            o.ui = { ...o.ui, views, widgets: (o.ui?.widgets || []).filter(w => w.id !== edit.id) };
             break;
         }
         default:

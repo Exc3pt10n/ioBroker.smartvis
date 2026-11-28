@@ -1,0 +1,21 @@
+{
+    "$schema": "https://raw.githubusercontent.com/ioBroker/web-components/main/schemas/manifest.json",
+    "manifestVersion": 1,
+    "tag": "smartvis-demo-value",
+    "name": { "en": "Value with bar (demo)", "de": "Wert mit Balken (Demo)" },
+    "description": {
+        "en": "Example component of the SmartVis demo: shows a state as a large value with a bar",
+        "de": "Beispielkomponente der SmartVis-Demo: zeigt einen Datenpunkt als großen Wert mit Balken"
+    },
+    "module": "demo-value.js",
+    "size": { "width": 360, "height": 200 },
+    "settings": {
+        "type": "panel",
+        "items": {
+            "oid": { "type": "objectId", "label": { "en": "State", "de": "Datenpunkt" } },
+            "max": { "type": "number", "label": { "en": "Maximum of the bar", "de": "Maximum des Balkens" }, "min": 1, "default": 100 },
+            "color": { "type": "color", "label": { "en": "Color", "de": "Farbe" }, "default": "#2563eb" },
+            "toggle": { "type": "checkbox", "label": { "en": "Switch on click", "de": "Beim Antippen schalten" }, "default": false, "hidden": "!data.oid" }
+        }
+    }
+}

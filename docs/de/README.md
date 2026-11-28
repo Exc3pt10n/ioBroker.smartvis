@@ -61,7 +61,8 @@ SmartVis erkennt Geräte und Räume automatisch und zeigt sie ohne manuelles Anl
 - **Batterie-Übersicht** unter Mehr: alle batteriebetriebenen Geräte mit Ladestand bzw. „schwach“, schwache zuerst, mit Batterieart aus dem Gerätemodell (Tabelle aus der Gerätebibliothek von [Battery Notes](https://github.com/andrew-codechimp/HA-Battery-Notes), MIT-Lizenz)
 - **Diagnose der Erkennung** unter Mehr → Erkennung: erkannte Geräte je Adapter, Kanäle ohne Kachel mit Grund und Datenpunkten, anonymer Bericht zum Teilen
 - Adapterspezifische Regeln gegen Kachel-Rauschen: Homematic IP nur den ersten virtuellen Kanal je Ausgang (keine Wartungs-, Tasten-, Wochenprofil- oder Schwellwert-Kanäle), Hue ohne Sensoren, Smart Scenes, Entertainment-Bereiche und Altlasten der alten Objektstruktur, Alexa nur Player
-- Eigener Webserver mit WebSocket-API; die App erhält nur erkannte States, Schreibzugriffe nur auf freigegebene States
+- **Karten aus anderen Adaptern** (optional, standardmäßig aus): Diagramme, Karten, Kalender und mehr als [Web-Components](https://github.com/ioBroker/web-components) anderer Adapter (z. B. `echarts`, `openweathermap`, `dwd`, `fullcalendar`) auf der Startseite – siehe unten
+- Eigener Webserver mit WebSocket-API; die App erhält nur erkannte States, Schreibzugriffe nur auf freigegebene States (Karten aus anderen Adaptern: siehe unten)
 - **Energie-Sicht** mit Energiefluss (PV, Haus, Batterie, Netz, Auto) und Tageswerten über Adapter-Profile:
   - [ioBroker.qhome-ess-hyb-g2](https://github.com/Exc3pt10n/ioBroker.qhome-ess-hyb-g2) (QCells Q.HOME+ ESS HYB-G2) – inkl. zusätzlicher PV-Erzeuger (`PvPwTotal`/`PvPwExt`) und aller Energiezähler (Tag, Monat, Quartal, Halbjahr, Jahr jeweils mit Vorperiode, Gesamt)
   - `toshiba-ac` (Toshiba-Klimageräte): je Gerät eine Kachel „Klimaanlage“ im passenden Raum; Detailansicht mit Ein/Aus, Betriebsart, Solltemperatur (in ganzen Grad), Lüfterstufe und Lamellen, weitere Einstellungen (Sonderfunktion, Kaminmodus, Leistungsbegrenzung) als Auswahlfelder
@@ -98,6 +99,17 @@ Voraussetzungen: js-controller ≥ 6.0.11, Admin ≥ 7.6.20, Node.js ≥ 22.
 | Neu-Erkennung | `10` s | Wartezeit nach Objektänderungen |
 | Ignorierte Adapter | `system,admin,…,iot` | Werden bei der Erkennung übersprungen |
 | Bearbeiten-Modus erlauben | an | Anpassungen aus der App speichern |
+| Web-Components anderer Adapter erlauben | aus | Karten mit Web-Components anderer Adapter auf der Startseite (siehe unten) |
+
+### Karten aus anderen Adaptern (Web-Components)
+
+Adapter können eigene Karten als Web-Components mitbringen (in ihrer `io-package.json` unter `common.webComponents`), z. B. echarts (Diagramme aus Presets oder dem Verlauf eines Datenpunkts), openweathermap (Wetter), dwd (Warnungen) oder fullcalendar (Kalender).
+
+1. In den Instanz-Einstellungen von SmartVis *Web-Components anderer Adapter erlauben* einschalten.
+2. In der App auf der Startseite *Bearbeiten* (✎) → *+ Karte aus einem anderen Adapter hinzufügen*, Komponente wählen und ihre Einstellungen ausfüllen; Datenpunkte lassen sich nach ID oder Name suchen.
+3. Überschrift, Höhe (⚙ an der Karte) und auf dem Desktop die Breite (⅓, ½, ⅔, ganz) lassen sich jederzeit ändern; Karten werden wie die anderen Bereiche verschoben und ausgeblendet – je Endgerät.
+
+Der Code einer solchen Karte stammt aus dem anderen Adapter und läuft in der App. SmartVis erlaubt jeder Karte nur, was zu ihr gehört: die in ihren Einstellungen gewählten Datenpunkte und alles unterhalb der Instanzen ihres eigenen Adapters (lesen und schalten), Datenpunkte, die in Objekten stehen, die sie lesen durfte (nur lesen, z. B. die Linien eines echarts-Presets), Instanz-Objekte ohne deren Konfiguration und Nachrichten an den eigenen Adapter. Da es noch keinen Login gibt, kann jeder, der SmartVis öffnen kann, diese Karten nutzen – die Einstellung also nur einschalten, wenn sie gebraucht wird.
 
 ## Entwicklung
 

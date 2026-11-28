@@ -30,7 +30,8 @@ SmartVis detects devices and rooms automatically and shows them as an installabl
 - **More**: ioBroker status (hosts with CPU, memory, disk; adapter instances with problems first), battery overview with battery type from the device model (e.g. "2× AAA", "CR2450"; table from the [Battery Notes](https://github.com/andrew-codechimp/HA-Battery-Notes) library, MIT), detection diagnosis with anonymous report
 - **Further device adapters** with corrected roles and readable names: `shelly`, `sonoff` (Tasmota), `tuya`, `fritzdect`, `zigbee`, `zigbee2mqtt`, `deconz`, `alexa2`, `hue`, `hue-v2`, `philips-hue` (lights, rooms, zones, scenes, smart scenes and motion sensors)
 - **Edit mode** (✎): rename, move to another or a new room, hide, mark as favourite, arrange tiles, rooms and sections by drag & drop; customisations **per end device** (phone and tablet can look different), stored in the ioBroker file storage (`smartvis.0/overrides.json`, part of backups); can be disabled in the instance settings
-- Own web server with WebSocket API; the app only receives detected states and may only write to released states
+- **Cards from other adapters** (optional, off by default): charts, maps, calendars and more as [web components](https://github.com/ioBroker/web-components) of other adapters (e.g. `echarts`, `openweathermap`, `dwd`, `fullcalendar`) on the home page – added, configured and sized (width and height) in edit mode
+- Own web server with WebSocket API; the app only receives detected states and may only write to released states (cards from other adapters: see below)
 - Responsive: bottom navigation on phones, sidebar from tablet size, light/dark mode automatically
 
 ## Installation
@@ -40,6 +41,12 @@ Install SmartVis like any other adapter from the ioBroker Admin interface (*Adap
 Requirements: js-controller ≥ 6.0.11, Admin ≥ 7.6.20, Node.js ≥ 22.
 
 There is **no login** yet: use SmartVis only in your home network or via VPN. Edit mode can be disabled in the instance settings.
+
+### Cards from other adapters (web components)
+
+Adapters can bring their own cards as web components (listed in `common.webComponents` of their `io-package.json`). After enabling *Allow web components of other adapters* in the instance settings, choose *Edit* → *+ Add card from another adapter* on the home page, pick a component and fill in its settings.
+
+The code of such a card comes from the other adapter and runs in the app. SmartVis only lets a card access what belongs to it: the states chosen in its settings and everything below the instances of its own adapter (read and write), states named in objects it was allowed to read (read only, e.g. the states of an echarts preset), instance objects without their configuration, and messages to its own adapter. As there is no login yet, anyone who can open SmartVis can use these cards – keep the option off if you do not need it.
 
 ## Configuration
 
@@ -51,6 +58,7 @@ There is **no login** yet: use SmartVis only in your home network or via VPN. Ed
 | Rediscovery after object change | `10` s | Delay after object changes |
 | Ignored adapters | `system,admin,…,iot` | Skipped during discovery |
 | Allow edit mode | on | Save customisations from the app |
+| Allow web components of other adapters | off | Cards with web components of other adapters on the home page (see above) |
 
 ## Development
 
@@ -62,6 +70,11 @@ See [DEVELOPMENT.md](DEVELOPMENT.md).
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+
+### 0.19.0 (2026-11-28)
+
+- (Exc3pt10n) Cards from other adapters: web components (`@iobroker/web-components`, e.g. echarts charts, openweathermap weather, dwd warnings, calendars) can be added to the home page in edit mode, with settings from the component's manifest, heading, height and width. Off by default (new instance setting *Allow web components of other adapters*); each card may only access the states chosen in its settings and its own adapter (#51)
+- (Exc3pt10n) Edit mode: the label "hidden" of a hidden section is translated
 
 ### 0.18.3 (2026-11-27)
 

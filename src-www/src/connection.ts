@@ -9,10 +9,19 @@ import type {
     SvEdit,
     SvHistoryRange,
     SvModel,
+    SvRawState,
     SvStateValue,
+    SvWcRequest,
     ioBrokerValue,
 } from '../../src/shared/protocol';
 import { getClientId, suggestedName } from './clientId';
+
+export interface WcListener {
+    state?(id: string, state: SvRawState | null): void;
+    object?(id: string, obj: unknown): void;
+    /** Neue Verbindung zum Server: Abos neu anmelden */
+    reconnect?(): void;
+}
 
 export type ConnectionStatus = 'connecting' | 'online' | 'offline';
 
@@ -42,6 +51,10 @@ class Connection {
         number,
         { resolve: (r: SvDiagnosis) => void; reject: (e: Error) => void; timer: number }
     >();
+    private pendingWc = new Map<number, { resolve: (r: unknown) => void; reject: (e: Error) => void; timer: number }>();
+    /** Empfänger für Änderungen, die Web-Components abonniert haben */
+    private wcListeners = new Set<WcListener>();
+    private wcResync = false;
 
     constructor() {
         this.connect();
@@ -98,6 +111,28 @@ class Connection {
         });
     }
 
+    /** Anfrage einer Web-Component an den Server (geprüft je Karte) */
+    wc(request: SvWcRequest): Promise<unknown> {
+        if (this.ws?.readyState !== WebSocket.OPEN) {
+            return Promise.reject(new Error(t('No connection')));
+        }
+        const reqId = this.nextReqId++;
+        return new Promise((resolve, reject) => {
+            const timer = window.setTimeout(() => {
+                this.pendingWc.delete(reqId);
+                reject(new Error(t('Timeout')));
+            }, 35_000);
+            this.pendingWc.set(reqId, { resolve, reject, timer });
+            this.send({ t: 'wc', reqId, request });
+        });
+    }
+
+    /** Änderungen abonnierter States/Objekte und neue Verbindungen (Abos dann neu anmelden) */
+    onWc(listener: WcListener): () => void {
+        this.wcListeners.add(listener);
+        return () => this.wcListeners.delete(listener);
+    }
+
     /** Anpassung aus dem Bearbeiten-Modus senden; der Server antwortet mit neuem Model */
     edit(edit: SvEdit): void {
         this.update({ lastError: undefined });
@@ -125,9 +160,17 @@ class Connection {
 
         ws.onopen = () => {
             this.retry = 0;
+            // Offene Anfragen der alten Verbindung beantwortet niemand mehr
+            for (const [reqId, pending] of this.pendingWc) {
+                window.clearTimeout(pending.timer);
+                pending.reject(new Error(t('No connection')));
+                this.pendingWc.delete(reqId);
+            }
             this.update({ status: 'online', lastError: undefined });
             // Anmeldung mit Geräte-Kennung: der Server schickt dann das Model mit den Anpassungen dieses Geräts
             this.send({ t: 'hello', clientId: getClientId(), name: suggestedName() });
+            // Abos der Web-Components erst nach der Anmeldung neu anlegen (Model kommt danach)
+            this.wcResync = true;
         };
         ws.onmessage = event => this.onMessage(JSON.parse(event.data as string) as ServerMessage);
         ws.onclose = () => {
@@ -145,10 +188,33 @@ class Connection {
             case 'hello':
                 this.update({ version: msg.version });
                 break;
+            case 'wc': {
+                const pending = this.pendingWc.get(msg.reqId);
+                if (pending) {
+                    window.clearTimeout(pending.timer);
+                    this.pendingWc.delete(msg.reqId);
+                    if (msg.error) {
+                        pending.reject(new Error(msg.error));
+                    } else {
+                        pending.resolve(msg.result);
+                    }
+                }
+                break;
+            }
+            case 'wcState':
+                this.wcListeners.forEach(l => l.state?.(msg.id, msg.state));
+                break;
+            case 'wcObject':
+                this.wcListeners.forEach(l => l.object?.(msg.id, msg.obj));
+                break;
             case 'model':
                 // Vor dem Neuzeichnen: alle Texte erscheinen gleich in der Sprache des Adapters
                 applyLanguage(msg.model.language);
                 this.update({ model: msg.model });
+                if (this.wcResync) {
+                    this.wcResync = false;
+                    this.wcListeners.forEach(l => l.reconnect?.());
+                }
                 break;
             case 'states':
                 this.update({ states: { ...this.snapshot.states, ...msg.states } });

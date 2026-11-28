@@ -22,6 +22,8 @@ import {
 } from '../src/lib/clientOverrides';
 import { SmartVisServer } from '../src/lib/server';
 import { nodeTimers } from '../src/lib/timers';
+import { WebComponentGateway } from '../src/lib/webComponentGateway';
+import { componentFiles, parseManifest } from '../src/lib/webComponents';
 import type { SvModel, SvStateValue } from '../src/shared/protocol';
 
 type Obj = ioBroker.Object;
@@ -741,10 +743,83 @@ const result = discover(objects, { language, ignoreAdapters: [] });
 // Anpassungen aus dem Bearbeiten-Modus (in der Demo nur im Speicher)
 // Anpassungen je Endgerät, nur im Speicher (wie overrides.json im Adapter)
 let store = emptyStore();
+
+// Web-Components: Beispielkomponente aus scripts/demo-components (Adapter "demo"), Zugriff wie im Adapter geprüft
+const DEMO_COMPONENTS = join(__dirname, 'demo-components');
+/** Wert an die App melden (nach dem Start des Servers gesetzt) */
+let notifyApp: (id: string, state: SvStateValue) => void = () => undefined;
+const toState = (st: SvStateValue | null | undefined): ioBroker.State | null =>
+    st ? { ...st, lc: st.ts, from: 'system.adapter.demo.0' } : null;
+const gateway = new WebComponentGateway(
+    {
+        getState: id => Promise.resolve(toState(states[id])),
+        setState: (id, val, ack) => {
+            states[id] = { val, ack, ts: Date.now() };
+            notifyApp(id, states[id]);
+            return Promise.resolve();
+        },
+        getObject: id =>
+            Promise.resolve(
+                // History-Instanz der Demo liefert Verläufe (echarts prüft common.getHistory)
+                id === 'system.adapter.sql.0'
+                    ? ({
+                          _id: id,
+                          type: 'instance',
+                          common: { ...objects[id]?.common, name: 'sql', getHistory: true },
+                          native: {},
+                      } as Obj)
+                    : (objects[id] ?? null),
+            ),
+        objectView: (type, start, end) =>
+            Promise.resolve(
+                Object.fromEntries(
+                    Object.entries(objects).filter(([id, o]) => o.type === type && id >= start && id <= end),
+                ),
+            ),
+        sendTo: (instance, command, data) => {
+            if (command === 'getHistory') {
+                const { id } = data as { id: string };
+                return Promise.resolve({ result: demoHistory(id, '24h').map(([ts, val]) => ({ ts, val })) });
+            }
+            return Promise.resolve(null);
+        },
+        subscribeState: () => Promise.resolve(),
+        unsubscribeState: () => Promise.resolve(),
+        defaultHistory: () => Promise.resolve('history.0'),
+    },
+    {
+        widgets: clientId => overridesFor(store, clientId).ui?.widgets || [],
+        canEdit: () => true,
+        language: () => language,
+    },
+);
+// Weitere Komponenten zum Ausprobieren: SMARTVIS_WC="openweathermap=/pfad/zu/iobroker.openweathermap/admin;…"
+const componentDirs: Record<string, string> = { demo: DEMO_COMPONENTS };
+for (const part of (process.env.SMARTVIS_WC || '').split(';').filter(Boolean)) {
+    const [adapter, dir] = part.split('=');
+    componentDirs[adapter] = dir;
+}
+const catalog = Object.entries(componentDirs).flatMap(([adapter, dir]) => {
+    const io = adapter === 'demo' ? null : join(dir, '..', 'io-package.json');
+    const files = io
+        ? componentFiles({
+              [`system.adapter.${adapter}.0`]: {
+                  ...(JSON.parse(readFileSync(io, 'utf8')) as object),
+                  _id: `system.adapter.${adapter}.0`,
+              } as ioBroker.Object,
+          })
+        : [{ adapter, file: 'webcomponents/demo-value.json' }];
+    return files.flatMap(
+        f => parseManifest(adapter, f.file, JSON.parse(readFileSync(join(dir, f.file), 'utf8'))) ?? [],
+    );
+});
+gateway.setCatalog(catalog);
+
 const modelFor = (clientId?: string): SvModel => ({
     ...applyOverrides(result.model, overridesFor(store, clientId), true),
     language,
     client: clientInfo(store, clientId),
+    webComponents: gateway.components(),
 });
 
 const server = new SmartVisServer(
@@ -806,10 +881,36 @@ const server = new SmartVisServer(
             }, 300);
             return Promise.resolve();
         },
+        webComponents: {
+            gateway,
+            adapterFile: (adapter, path) => {
+                try {
+                    const dir = componentDirs[adapter];
+                    return Promise.resolve(dir ? { data: readFileSync(join(dir, path)) } : null);
+                } catch {
+                    return Promise.resolve(null);
+                }
+            },
+            esmFile: name => {
+                try {
+                    return require.resolve(`@iobroker/web-components/esm/${name}`);
+                } catch {
+                    return undefined;
+                }
+            },
+        },
         log: console as unknown as ioBroker.Logger,
     },
     nodeTimers,
 );
+
+// Änderungen der Demo-Werte auch an die Web-Components melden
+const queueState = server.queueState.bind(server);
+notifyApp = (id, state) => server.queueState(id, state);
+server.queueState = (id, state) => {
+    queueState(id, state);
+    gateway.onState(id, toState(state));
+};
 
 /** "Aktuelles Bild" wie eufy-next: nach kurzer Zeit neues Ereignisbild (gleiche Adresse, neuer Zeitstempel) */
 function simulateSnapshot(id: string): void {

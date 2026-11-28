@@ -8,6 +8,7 @@ declare global {
             ignoreAdapters: string;
             rediscoverDelay: number;
             allowEdit: boolean;
+            webComponents: boolean;
         }
     }
 }

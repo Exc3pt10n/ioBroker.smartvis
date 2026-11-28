@@ -13,5 +13,7 @@
     "User interface and generated device names": "Інтерфейс і згенеровані назви пристроїв",
     "System language": "Мова системи",
     "Deutsch": "Deutsch",
-    "English": "English"
+    "English": "English",
+    "Allow web components of other adapters": "Дозволити вебкомпоненти інших адаптерів",
+    "Cards with charts, maps, calendars and more from other adapters (e.g. echarts). Their code runs in the app and can read and switch the states chosen in a card and everything of its own adapter. As long as there is no login, anyone on the network can use them.": "Картки з графіками, мапами, календарями та іншим вмістом інших адаптерів (наприклад, echarts). Їхній код виконується в застосунку й може читати та перемикати вибрані в картці стани і все, що належить його адаптеру. Поки немає входу в систему, ними може користуватися будь-хто в мережі."
 }

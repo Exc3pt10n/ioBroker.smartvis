@@ -21,6 +21,10 @@ npm run dev:www                     # Vite with hot reload, proxies /ws to :8099
 
 The demo uses German texts by default; `SMARTVIS_LANG=en npm run demo` shows the English user interface.
 
+The demo brings an example web component (`scripts/demo-components`). Components of real adapters can be tried with
+`SMARTVIS_WC="echarts=<path>/iobroker.echarts/admin;openweathermap=<path>/iobroker.openweathermap/admin" npm run demo`
+(the admin folder of the unpacked npm package, `io-package.json` next to it).
+
 ## Architecture
 
 ```
@@ -38,6 +42,11 @@ Frontend (React + Vite PWA)
 - The adapter sends the device model and the current values of the detected states only; the app never gets
   access to arbitrary states.
 - WebSocket connections from other web pages are rejected (`Origin` must match the host of the request).
+- Web components of other adapters (`@iobroker/web-components`, only if allowed in the instance): the server lists
+  the manifests from `common.webComponents`, serves the admin folders of those adapters under `/adapter/<name>/` and
+  the shared React module under `/lib/esm/`. The app gives every element a socket (`src-www/src/webComponents.ts`)
+  that sends its requests over `/ws`; `src/lib/webComponentGateway.ts` checks each request against the card
+  (`WidgetScope` in `src/lib/webComponents.ts`: states of its settings, its own adapter, IDs found in objects it read).
 - Customizations made in edit mode are stored per end device in the ioBroker file storage (`smartvis.0/overrides.json`).
 
 ## Project structure
@@ -53,6 +62,7 @@ src/              adapter (TypeScript)
   lib/history       history from sql/history/influxdb
   lib/system        state of ioBroker (hosts, instances)
   lib/server        HTTP + WebSocket
+  lib/webComponents, lib/webComponentGateway   web components of other adapters (manifests, access per card)
   shared/           protocol types, translations and helpers used by backend and frontend
 src-www/          frontend (React + Vite), built to www/
 admin/            jsonConfig of the instance settings
