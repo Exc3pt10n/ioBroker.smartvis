@@ -19,9 +19,41 @@ import { getLanguage } from '../../src/shared/i18n';
 import { connection } from './connection';
 import { useMediaQuery } from './media';
 
+/** Ein Adapter, der Web-Components mitbringt: Titel und Icon aus seinem Instanz-Objekt */
+export interface ComponentAdapter {
+    title?: ioBroker.StringOrTranslated;
+    /** URL des Icons, von web unter /adapter/<Adapter>/ ausgeliefert */
+    icon?: string;
+}
+
 interface ComponentsState {
     components?: LoadedWebComponent[];
+    adapters?: Record<string, ComponentAdapter>;
     error?: string;
+}
+
+interface InstanceCommon {
+    name?: string;
+    title?: string;
+    titleLang?: ioBroker.StringOrTranslated;
+    icon?: string;
+}
+
+/** Titel und Icon je Adapter; bei mehreren Instanzen zählt die erste */
+function componentAdapters(instances: { _id: string; common?: InstanceCommon }[]): Record<string, ComponentAdapter> {
+    const result: Record<string, ComponentAdapter> = {};
+    for (const instance of instances) {
+        const common = instance.common || {};
+        const name = common.name || instance._id.split('.')[2];
+        if (!name || result[name]) {
+            continue;
+        }
+        result[name] = {
+            title: common.titleLang || common.title,
+            icon: common.icon ? new URL(`../adapter/${name}/${common.icon}`, document.baseURI).href : undefined,
+        };
+    }
+    return result;
 }
 
 let state: ComponentsState = {};
@@ -40,21 +72,22 @@ export function loadComponents(): Promise<LoadedWebComponent[]> {
     const socket = connection.socket;
     if (!socket) {
         if (!state.components) {
-            setState({ components: [] });
+            setState({ components: [], adapters: {} });
         }
         return Promise.resolve([]);
     }
+    let adapters: Record<string, ComponentAdapter> = {};
     loading ||= socket
         .waitForFirstConnection()
         .then(() => socket.getObjectViewSystem('instance', 'system.adapter.', 'system.adapter.香'))
-        .then(instances =>
-            loadWebComponents(
-                getWebComponentSources(Object.values(instances) as WebComponentInstance[], document.baseURI),
-            ),
-        )
+        .then(instances => {
+            const list = Object.values(instances) as unknown as (WebComponentInstance & { common: InstanceCommon })[];
+            adapters = componentAdapters(list);
+            return loadWebComponents(getWebComponentSources(list, document.baseURI));
+        })
         .then(
             components => {
-                setState({ components });
+                setState({ components, adapters });
                 return components;
             },
             (e: unknown) => {
@@ -92,6 +125,11 @@ export function findComponent(
 /** Name einer Komponente in der Sprache der App */
 export function componentName(component: LoadedWebComponent): string {
     return getText(component.manifest.name, getLanguage()) || component.manifest.tag;
+}
+
+/** Titel eines Adapters in der Sprache der App */
+export function adapterTitle(adapters: Record<string, ComponentAdapter> | undefined, adapter: string): string {
+    return getText(adapters?.[adapter]?.title, getLanguage()) || adapter;
 }
 
 /** Socket für die Komponenten (Connection von socket-client erfüllt WebComponentSocket) */

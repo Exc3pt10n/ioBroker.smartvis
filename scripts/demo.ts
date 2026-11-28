@@ -927,7 +927,11 @@ const componentInstances: Record<string, Obj> = Object.fromEntries(
     Object.entries(componentDirs).map(([adapter, dir]) => {
         const common =
             adapter === 'demo'
-                ? { name: 'demo', webComponents: ['webcomponents/demo-value.json'] }
+                ? {
+                      name: 'demo',
+                      titleLang: { en: 'SmartVis demo', de: 'SmartVis-Demo' },
+                      webComponents: ['webcomponents/demo-value.json'],
+                  }
                 : (JSON.parse(readFileSync(join(dir, '..', 'io-package.json'), 'utf8')) as { common: object }).common;
         const id = `system.adapter.${adapter}.0`;
         return [id, { _id: id, type: 'instance', common: { ...common, enabled: true }, native: {} } as unknown as Obj];

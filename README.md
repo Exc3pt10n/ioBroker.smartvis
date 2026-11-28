@@ -46,7 +46,7 @@ Requirements: js-controller ≥ 6.0.11, Admin ≥ 7.6.20, web ≥ 7.0.3, Node.js
 
 ### Tiles from other adapters (web components)
 
-Adapters can bring their own tiles as web components (listed in `common.webComponents` of their `io-package.json`, e.g. `echarts`). After enabling *Allow web components of other adapters* in the instance settings, choose *Edit* → *Add tile* in a room or among the favourites on the home page, pick a component, its size (up to 4 × 4) and fill in its settings. Components with React need web ≥ 9.2.0.
+Adapters can bring their own tiles as web components (listed in `common.webComponents` of their `io-package.json`, e.g. `echarts`). After enabling *Allow web components of other adapters* in the instance settings, choose *Edit* → *Add tile* in a room or among the favourites on the home page, pick a component (search for it or choose its adapter), its size (up to 4 × 4) and fill in its settings. Components with React need web ≥ 9.2.0.
 
 The code of such a tile comes from the other adapter and runs in the app. It gets the socket of web and with it the rights of the logged-in web user – SmartVis does not check its requests. Keep the option off if you do not need it, and enable authentication in web if others can open SmartVis.
 
@@ -86,6 +86,7 @@ See [DEVELOPMENT.md](DEVELOPMENT.md).
 - (Exc3pt10n) Web components of other adapters (`common.webComponents`, contract of `@iobroker/web-components`, as in vis-2 and devices) can be added as tiles in edit mode: in a room (section "Tiles") or as favourites on the home page, with any size and the settings the component describes. React components need web ≥ 9.2.0
 - (Exc3pt10n) `tile.html` shows a single web component for the WebView of native apps (only if the instance allows web components; it accepts messages only from an embedding page of the same origin); the placement of the tiles is a shared algorithm with test vectors (`src/shared/tileGrid.vectors.json`)
 - (Exc3pt10n) Cards from other adapters of 0.19.0 are taken over as favourite tiles on the home page (size from their width and height, in their previous order at the end of the favourites); the components get the socket of web instead of the request gateway of SmartVis, with the rights of the logged-in web user. The instance setting *Allow web components of other adapters* stays and is off by default
+- (Exc3pt10n) *Add tile*: the selection lists the web components by adapter with a search, as in devices
 
 ### 0.19.2 (2026-11-29)
 

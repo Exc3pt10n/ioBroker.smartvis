@@ -1,25 +1,19 @@
-import {
-    getDefaultSettings,
-    getSettingTypes,
-    getText,
-    resolveManifestUrl,
-    toSettings,
-    type LoadedWebComponent,
-} from '@iobroker/web-components';
-import { useState } from 'react';
-import { getLanguage, t } from '../../../src/shared/i18n';
+import { getDefaultSettings, getSettingTypes, toSettings, type LoadedWebComponent } from '@iobroker/web-components';
+import { useRef, useState } from 'react';
+import { t } from '../../../src/shared/i18n';
 import type { SvTile, SvTileSettings, SvTileSize } from '../../../src/shared/protocol';
 import { formatTileSize, nearestTileSize } from '../../../src/shared/tileGrid';
+import { ComponentPicker } from '../components/ComponentPicker';
 import { Sheet } from '../components/Sheet';
 import { SettingsForm } from '../components/SettingsForm';
 import { SizePicker } from '../components/SizePicker';
 import { SwitchRow } from '../components/Switch';
 import { connection, useConnection } from '../connection';
 import type { TilePlace } from '../detail';
+import { useMediaQuery } from '../media';
 import { componentName, componentSocket, findComponent, useWebComponents } from '../webComponents';
 
 const HOME = '__home__';
-const lang = (): Parameters<typeof getText>[1] => getLanguage();
 
 /** Größe einer neuen Kachel: die, in der die Komponente am besten aussieht */
 function defaultSize(component: LoadedWebComponent): SvTileSize {
@@ -145,11 +139,16 @@ function TileForm({
     );
 }
 
-/** Kachel hinzufügen: Komponente wählen, dann einstellen */
+/** Kachel hinzufügen: Komponente wählen (Suche, Adapter), dann einstellen */
 export function AddTileSheet({ place, onClose }: { place: TilePlace; onClose: () => void }): React.JSX.Element {
-    const { components, error } = useWebComponents();
+    const { components, adapters, error } = useWebComponents();
     const [chosen, setChosen] = useState<LoadedWebComponent>();
     const [draft, setDraft] = useState<TileDraft>();
+    const [query, setQuery] = useState('');
+    const [adapter, setAdapter] = useState<string>();
+    const searchRef = useRef<HTMLInputElement>(null);
+    // Auf dem Handy nicht gleich die Tastatur öffnen
+    const desktop = useMediaQuery('(min-width: 900px)');
 
     if (chosen && draft) {
         return (
@@ -222,58 +221,70 @@ export function AddTileSheet({ place, onClose }: { place: TilePlace; onClose: ()
         );
     } else {
         body = (
-            <ul className="wclist">
-                {components.map(component => {
-                    const icon = resolveManifestUrl(component.manifest.icon, component.url);
-                    const description = getText(component.manifest.description, lang());
-                    return (
-                        <li key={`${component.adapter}/${component.manifest.tag}`}>
-                            <button
-                                type="button"
-                                className="wclist__item"
-                                onClick={() => {
-                                    setChosen(component);
-                                    setDraft({
-                                        name: '',
-                                        size: defaultSize(component),
-                                        roomId: place.roomId,
-                                        favorite: !place.roomId,
-                                        hidden: false,
-                                        settings: getDefaultSettings(component.manifest),
-                                    });
-                                }}
-                            >
-                                <span
-                                    className="wclist__icon"
-                                    aria-hidden="true"
-                                >
-                                    {icon ? (
-                                        <img
-                                            src={icon}
-                                            alt=""
-                                        />
-                                    ) : (
-                                        '🧩'
-                                    )}
-                                </span>
-                                <span className="wclist__text">
-                                    <span className="wclist__name">{componentName(component)}</span>
-                                    <span className="wclist__desc">
-                                        {component.adapter}
-                                        {description ? ` · ${description}` : ''}
-                                    </span>
-                                </span>
-                            </button>
-                        </li>
-                    );
-                })}
-            </ul>
+            <ComponentPicker
+                components={components}
+                adapters={adapters}
+                query={query}
+                adapter={adapter}
+                onAdapter={setAdapter}
+                onPick={component => {
+                    setChosen(component);
+                    setDraft({
+                        name: '',
+                        size: defaultSize(component),
+                        roomId: place.roomId,
+                        favorite: !place.roomId,
+                        hidden: false,
+                        settings: getDefaultSettings(component.manifest),
+                    });
+                }}
+            />
         );
     }
     return (
         <Sheet
             title={t('Add tile')}
-            subtitle={t('Web components of your adapters')}
+            wide
+            initialFocus={desktop ? searchRef : undefined}
+            toolbar={
+                <label className="searchbox">
+                    <svg
+                        className="searchbox__icon"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.2"
+                        strokeLinecap="round"
+                        aria-hidden="true"
+                    >
+                        <circle
+                            cx="10.5"
+                            cy="10.5"
+                            r="6.5"
+                        />
+                        <path d="m15.5 15.5 5 5" />
+                    </svg>
+                    <input
+                        ref={searchRef}
+                        type="search"
+                        className="field__input searchbox__input"
+                        value={query}
+                        placeholder={t('Search components')}
+                        aria-label={t('Search components')}
+                        autoComplete="off"
+                        spellCheck={false}
+                        onChange={e => setQuery(e.target.value)}
+                        onKeyDown={e => {
+                            // Escape leert erst die Suche, dann schließt es das Fenster
+                            if (e.key === 'Escape' && query) {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                setQuery('');
+                            }
+                        }}
+                    />
+                </label>
+            }
             onClose={onClose}
         >
             {body}

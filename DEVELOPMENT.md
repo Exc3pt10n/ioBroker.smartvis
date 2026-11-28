@@ -83,7 +83,8 @@ Tiles with web components of other adapters follow the contract of
 lists its manifests in `common.webComponents`, web serves them at `/adapter/<adapter>/`. The app reads the
 manifests once (`src-www/src/webComponents.ts`), imports the module of a component when its first tile is shown
 and hands the element `socket` (the socket-client connection of web), `settings`, `theme` (the colors of
-SmartVis) and `editMode`. The settings dialog renders the JSON-Config subset of the contract
+SmartVis) and `editMode`. The selection (`components/ComponentPicker.tsx`) groups the components by adapter, with title and icon from
+the instance object. The settings dialog renders the JSON-Config subset of the contract
 (`components/SettingsForm.tsx`). A tile is stored in the customizations (`SvOverrides.tiles`, ID `tile:…`)
 with adapter, tag, size, room, favorite and the values of its settings, and is part of the model (`SvModel.tiles`).
 
