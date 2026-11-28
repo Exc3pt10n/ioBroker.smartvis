@@ -320,6 +320,14 @@ export interface SvCamera {
     pictureUsable?: boolean;
     /** Taste "aktuelles Bild aufnehmen" (eufy-next: weckt Akku-Kameras) */
     pictureRefresh?: SvStateRef;
+    /**
+     * Aktuelles Bild über web, Pfad ab der Wurzel von web ("/frigate.0/cockpit/snapshot.jpg", Web-Erweiterung von
+     * frigate). Die Apps laden es regelmäßig neu; scheitert das (Erweiterung nicht in dieser web-Instanz), bleibt
+     * es beim Ereignisbild.
+     */
+    frameUrl?: string;
+    /** Livebild als MJPEG über web, Pfad ab der Wurzel von web ("/frigate.0/cockpit/stream.mjpeg") */
+    mjpegUrl?: string;
     /** Klingel gedrückt (Türklingel-Kameras) */
     ring?: SvStateRef;
     /** Fahrzeug erkannt */

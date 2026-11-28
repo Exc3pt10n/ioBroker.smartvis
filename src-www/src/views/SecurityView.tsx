@@ -106,7 +106,7 @@ export function SecurityView(): React.JSX.Element {
                         {mode.mode === 'mixed'
                             ? t('The stations are set differently.')
                             : mode.mode
-                              ? `${stations.length > 1 ? t('All {n} stations', { n: stations.length }) : t('All cameras')}: ${mode.label}`
+                              ? `${stations.length > 1 ? t('All {n} stations', { n: stations.length }) : stations[0].name}: ${mode.label}`
                               : t('Currently: {mode}', { mode: mode.label })}
                     </p>
                     {allStations.length > 1 && (

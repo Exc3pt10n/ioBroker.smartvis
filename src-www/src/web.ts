@@ -30,6 +30,11 @@ export function fileUrl(path: string, devServer = onDevServer()): string {
     return devServer || !path.startsWith('/files/') ? path : `../${path.slice('/files/'.length)}`;
 }
 
+/** Adresse eines Pfads ab der Wurzel von web ("/frigate.0/…", Web-Erweiterung eines Adapters), relativ wie fileUrl */
+export function webUrl(path: string, devServer = onDevServer()): string {
+    return devServer ? path : `..${path.startsWith('/') ? path : `/${path}`}`;
+}
+
 /** Instanz, mit der die App spricht: smartvis.0 oder die aus "?instance=N" */
 export function instanceId(search = window.location.search): string {
     const n = new URLSearchParams(search).get('instance');

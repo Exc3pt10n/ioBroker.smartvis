@@ -4,7 +4,11 @@ import { fileUrl } from './web';
 
 type States = Record<string, SvStateValue | null>;
 
-const on = (ref: SvStateRef | undefined, states: States): boolean => !!ref && states[ref.id]?.val === true;
+/** Detected: true, or a count above 0 (Frigate counts the persons, cars … it sees) */
+function on(ref: SvStateRef | undefined, states: States): boolean {
+    const val = ref ? states[ref.id]?.val : undefined;
+    return val === true || (typeof val === 'number' && val > 0);
+}
 
 export interface CameraInfo {
     /** Standbild aus dem letzten Livestream (URL mit Zeitstempel gegen Zwischenspeichern) oder undefined */
@@ -33,7 +37,10 @@ export interface CameraInfo {
 
 export function cameraInfo(camera: SvCamera, states: States): CameraInfo {
     const pic = camera.picture ? states[camera.picture.id] : undefined;
-    const path = typeof pic?.val === 'string' && pic.val.startsWith('/files/') ? pic.val : undefined;
+    const text = typeof pic?.val === 'string' ? pic.val : undefined;
+    const path = text?.startsWith('/files/') ? text : undefined;
+    // Frigate: the picture itself in the state
+    const inline = text?.startsWith('data:image/') ? text : undefined;
     const statusVal = camera.status ? states[camera.status.id]?.val : undefined;
     const statusLabel =
         statusVal !== undefined && statusVal !== null
@@ -65,9 +72,11 @@ export function cameraInfo(camera: SvCamera, states: States): CameraInfo {
             ? `${fileUrl(camera.snapshot.url)}?v=${camera.snapshot.ts}`
             : camera.pictureUsable && path
               ? `${fileUrl(path)}?v=${pic?.ts ?? 0}`
-              : undefined,
+              : camera.pictureUsable
+                ? inline
+                : undefined,
         snapshotTs: camera.snapshot?.ts,
-        imageTs: path ? pic?.ts : undefined,
+        imageTs: path || inline ? pic?.ts : undefined,
         disabled,
         online,
         status: disabled

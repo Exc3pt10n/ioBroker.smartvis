@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { SvCamera, SvCameraSetting, SvSecurityStation } from '../../../src/shared/protocol';
 import { cameraInfo, eventTime, liveStreamUrl, shortEventTime, stationAlarm } from '../cameras';
 import { connection, useConnection } from '../connection';
+import { webUrl } from '../web';
 import { SelectState } from '../views/DeviceDetail';
 import { Icon } from './Icon';
 import { Sheet } from './Sheet';
@@ -10,17 +11,79 @@ import { Slider } from './Slider';
 import { Toggle } from './Toggle';
 import { showToast } from './Toast';
 
-/** Ereignisbild mit Platzhalter, falls (noch) keines vorhanden ist oder das Laden scheitert */
+/** How often a tile loads the current frame anew (Frigate) */
+const FRAME_REFRESH_MS = 10_000;
+/** After a failed load (web extension missing, Frigate away) less often */
+const FRAME_RETRY_MS = 60_000;
+
+/**
+ * A current frame, loaded anew every `FRAME_REFRESH_MS` while the page is visible. The new one replaces the old
+ * only once it has loaded, so the tile does not flicker; `src` stays undefined as long as none could be loaded.
+ */
+function useCurrentFrame(url: string | undefined): { src?: string; ts?: number } {
+    const [frame, setFrame] = useState<{ url?: string; src?: string; ts?: number }>({});
+    useEffect(() => {
+        if (!url) {
+            return;
+        }
+        let stopped = false;
+        let timer: number | undefined;
+        const schedule = (ms: number): void => {
+            if (!stopped) {
+                timer = window.setTimeout(load, ms);
+            }
+        };
+        function load(): void {
+            if (document.hidden) {
+                schedule(FRAME_REFRESH_MS);
+                return;
+            }
+            const ts = Date.now();
+            const next = `${url}${url!.includes('?') ? '&' : '?'}t=${ts}`;
+            const img = new Image();
+            img.onload = () => {
+                if (!stopped) {
+                    setFrame({ url, src: next, ts });
+                }
+                schedule(FRAME_REFRESH_MS);
+            };
+            img.onerror = () => schedule(FRAME_RETRY_MS);
+            img.src = next;
+        }
+        load();
+        return () => {
+            stopped = true;
+            window.clearTimeout(timer);
+        };
+    }, [url]);
+    // A frame of another address (camera switched off, other camera) does not count
+    return url && frame.url === url ? frame : {};
+}
+
+/** Ereignisbild mit Platzhalter, falls (noch) keines vorhanden ist oder das Laden scheitert; dann ggf. `fallback` */
 export function CameraImage({
     src,
+    fallback,
     alt,
     className,
+    onFail,
 }: {
     src?: string;
+    fallback?: string;
     alt: string;
     className: string;
+    onFail?: () => void;
 }): React.JSX.Element {
     const [failed, setFailed] = useState<string | undefined>();
+    if (src && failed === src && fallback && fallback !== src) {
+        return (
+            <CameraImage
+                src={fallback}
+                alt={alt}
+                className={className}
+            />
+        );
+    }
     if (!src || failed === src) {
         return (
             <div
@@ -38,7 +101,10 @@ export function CameraImage({
             src={src}
             alt={alt}
             loading="lazy"
-            onError={() => setFailed(src)}
+            onError={() => {
+                setFailed(src);
+                onFail?.();
+            }}
         />
     );
 }
@@ -47,7 +113,11 @@ export function CameraImage({
 export function CameraTile({ camera, onOpen }: { camera: SvCamera; onOpen: () => void }): React.JSX.Element {
     const { states } = useConnection();
     const info = cameraInfo(camera, states);
+    const frame = useCurrentFrame(
+        camera.frameUrl && !info.disabled ? `${webUrl(camera.frameUrl)}?height=360` : undefined,
+    );
     const badge = info.status ?? (info.events.length ? info.events.join(' · ') : undefined);
+    const ts = frame.ts ?? info.imageTs;
     return (
         <button
             type="button"
@@ -57,7 +127,7 @@ export function CameraTile({ camera, onOpen }: { camera: SvCamera; onOpen: () =>
         >
             <CameraImage
                 className="camera__img"
-                src={info.disabled ? undefined : info.image}
+                src={info.disabled ? undefined : (frame.src ?? info.image)}
                 alt={camera.name}
             />
             {badge && (
@@ -67,14 +137,14 @@ export function CameraTile({ camera, onOpen }: { camera: SvCamera; onOpen: () =>
             )}
             <span className="camera__bar">
                 <span className="camera__name">{camera.name}</span>
-                {info.imageTs && !info.disabled && (
+                {ts && !info.disabled && (
                     <span
                         className="camera__time"
-                        title={t(camera.pictureUsable ? 'Picture from {time}' : 'Last event {time}', {
-                            time: eventTime(info.imageTs),
+                        title={t(camera.pictureUsable || frame.ts ? 'Picture from {time}' : 'Last event {time}', {
+                            time: eventTime(ts),
                         })}
                     >
-                        {shortEventTime(info.imageTs)}
+                        {shortEventTime(ts)}
                     </span>
                 )}
             </span>
@@ -143,6 +213,10 @@ export function CameraSheet({ camera, onClose }: { camera: SvCamera; onClose: ()
     const info = cameraInfo(camera, states);
     const [live, setLive] = useState(false);
     const liveRef = useRef(false);
+    // Frigate: live picture as MJPEG while the view is open (the connection ends with the <img>)
+    const [mjpegFailed, setMjpegFailed] = useState(false);
+    const mjpeg =
+        camera.mjpegUrl && !info.disabled && !mjpegFailed ? `${webUrl(camera.mjpegUrl)}?height=540` : undefined;
     useEffect(() => {
         liveRef.current = live;
     }, [live]);
@@ -272,6 +346,14 @@ export function CameraSheet({ camera, onClose }: { camera: SvCamera; onClose: ()
                             )}
                         </div>
                     )
+                ) : mjpeg ? (
+                    <CameraImage
+                        className="camera__big"
+                        src={mjpeg}
+                        fallback={info.image}
+                        onFail={() => setMjpegFailed(true)}
+                        alt={t('Live picture of {name}', { name: camera.name })}
+                    />
                 ) : (
                     <CameraImage
                         className="camera__big"
@@ -288,13 +370,15 @@ export function CameraSheet({ camera, onClose }: { camera: SvCamera; onClose: ()
                         ? info.status
                         : info.events.length
                           ? t('Just detected: {events}', { events: info.events.join(', ') })
-                          : info.imageTs
-                            ? t(camera.pictureUsable ? 'Picture from {time}' : 'Last event {time}', {
-                                  time: eventTime(info.imageTs),
-                              })
-                            : camera.pictureUsable
-                              ? t('No picture yet')
-                              : t('No event yet')}
+                          : mjpeg
+                            ? t('Live picture')
+                            : info.imageTs
+                              ? t(camera.pictureUsable ? 'Picture from {time}' : 'Last event {time}', {
+                                    time: eventTime(info.imageTs),
+                                })
+                              : camera.pictureUsable
+                                ? t('No picture yet')
+                                : t('No event yet')}
                     {info.battery !== undefined ? ` · 🔋 ${Math.round(info.battery)} %` : ''}
                 </p>
                 {!live && !info.disabled && camera.liveStart && !camera.pictureUsable && (
