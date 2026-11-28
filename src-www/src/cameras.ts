@@ -1,5 +1,6 @@
 import { locale, t } from '../../src/shared/i18n';
 import type { SvCamera, SvSecurityStation, SvStateRef, SvStateValue } from '../../src/shared/protocol';
+import { fileUrl } from './web';
 
 type States = Record<string, SvStateValue | null>;
 
@@ -61,9 +62,9 @@ export function cameraInfo(camera: SvCamera, states: States): CameraInfo {
     return {
         // Die Ereignisbilder von eufy kommen seit 2026 falsch entschlüsselt (Streifen) – nur deren Zeitpunkt zählt
         image: camera.snapshot
-            ? `${camera.snapshot.url}?v=${camera.snapshot.ts}`
+            ? `${fileUrl(camera.snapshot.url)}?v=${camera.snapshot.ts}`
             : camera.pictureUsable && path
-              ? `${path}?v=${pic?.ts ?? 0}`
+              ? `${fileUrl(path)}?v=${pic?.ts ?? 0}`
               : undefined,
         snapshotTs: camera.snapshot?.ts,
         imageTs: path ? pic?.ts : undefined,

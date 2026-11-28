@@ -5,7 +5,7 @@ import type { SvLanguage } from './i18n';
  * Änderungen hier betreffen beide Seiten – PROTOCOL_VERSION erhöhen, wenn inkompatibel.
  */
 
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
 
 /** Woher stammt eine Raumzuordnung? enum = ioBroker-Aufzählung, adapter = z. B. Hue-Raum, name = aus dem Gerätenamen */
 export type RoomSource = 'enum' | 'adapter' | 'name';
@@ -777,59 +777,83 @@ export interface SvDiagnosisState {
     code?: string;
 }
 
-/** Nachrichten Server → Client */
-export type ServerMessage =
-    | { t: 'hello'; protocol: number; version: string }
-    | { t: 'model'; model: SvModel }
-    | { t: 'states'; states: Record<string, SvStateValue | null> }
-    | { t: 'error'; message: string }
-    | { t: 'history'; reqId: number; points: [number, number][]; error?: string }
-    | { t: 'diagnose'; reqId: number; report?: SvDiagnosis; error?: string }
-    /** Antwort auf eine Anfrage einer Web-Component */
-    | { t: 'wc'; reqId: number; result?: unknown; error?: string }
-    /** Geänderter State bzw. geändertes Objekt, das eine Web-Component abonniert hat */
-    | { t: 'wcState'; id: string; state: SvRawState | null }
-    | { t: 'wcObject'; id: string; obj: unknown };
+/**
+ * Die App läuft im web-Adapter (/smartvis/) und spricht über dessen Socket mit der Instanz:
+ * - Anmeldung: clientSubscribe mit diesem Nachrichtentyp und SvHello; die Antwort ist SvSubscribeAnswer.
+ *   Das Abo verwaltet js-controller: Lebenszeichen einer bekannten Anmeldung beantwortet es selbst (ohne Inhalt),
+ *   bleiben sie aus oder trennt sich der Socket, meldet es die App beim Adapter ab.
+ * - Pushes (ServerMessage): Instanz-Nachrichten ("im") dieses Typs, die web an genau diesen Socket zustellt
+ * - Anfragen (SvRequest): sendTo an die Instanz, Befehl = t, Antwort SvReply
+ */
+export const SV_MESSAGE_TYPE = 'smartvis';
 
-/** Nachrichten Client → Server */
-export type ClientMessage =
-    /** Anmeldung mit stabiler Geräte-Kennung (im Browser gespeichert) und Vorschlag für den Namen */
-    | { t: 'hello'; clientId: string; name?: string }
-    | { t: 'client'; request: SvClientAction }
-    | { t: 'set'; id: string; val: ioBrokerValue }
-    | { t: 'edit'; edit: SvEdit }
-    | { t: 'history'; reqId: number; id: string; range: SvHistoryRange }
-    /** Diagnose der Erkennung anfordern (Mehr → Erkennung) */
-    | { t: 'diagnose'; reqId: number }
-    /** Anfrage einer Web-Component (über die Socket-Nachbildung der App) */
-    | { t: 'wc'; reqId: number; request: SvWcRequest }
-    | { t: 'ping' };
-
-/** State, wie ihn eine Web-Component bekommt (wie ioBroker.State) */
-export interface SvRawState {
-    val: ioBrokerValue;
-    ack: boolean;
-    ts: number;
-    lc: number;
-    q?: number;
-    from?: string;
-    c?: string;
+/** Anmeldung der App */
+export interface SvHello {
+    /** Stabile Geräte-Kennung (im Browser gespeichert); ohne: gemeinsame Ausgangsbasis */
+    clientId?: string;
+    /** Vorschlag für den Namen des Endgeräts */
+    name?: string;
+    /** Lebenszeichen einer App, die das Model schon hat: nur bestätigen, außer die Sitzung ist unbekannt */
+    known?: boolean;
 }
 
-/**
- * Anfragen einer Web-Component. widget = Kennung der Karte; der Server erlaubt nur, was zu dieser Karte gehört.
- * Die Editor-Anfragen (find, editorSendTo) gehen nur im Bearbeiten-Modus.
- */
-export type SvWcRequest =
-    | { op: 'getState'; widget: string; id: string }
-    | { op: 'setState'; widget: string; id: string; val: ioBrokerValue; ack?: boolean }
-    | { op: 'getObject'; widget: string; id: string }
-    | { op: 'subscribeState'; widget: string; ids: string[] }
-    | { op: 'unsubscribeState'; widget: string; ids: string[] }
-    | { op: 'subscribeObject'; widget: string; ids: string[] }
-    | { op: 'unsubscribeObject'; widget: string; ids: string[] }
-    | { op: 'getHistory'; widget: string; id: string; options: Record<string, unknown> }
-    | { op: 'getObjectView'; widget: string; type: string; start?: string; end?: string }
-    | { op: 'sendTo'; widget: string; instance: string; command: string; data?: unknown }
-    | { op: 'find'; adapter: string; types?: string[]; root?: string; query: string }
-    | { op: 'editorSendTo'; adapter: string; tag: string; instance: string; command: string; data?: unknown };
+/** Antwort auf die Anmeldung */
+export interface SvWelcome {
+    protocol: number;
+    version: string;
+    /** Frist für Lebenszeichen in ms: kommt in dieser Zeit keines, beendet js-controller die Sitzung */
+    heartbeat?: number;
+    /** Fehlen bei einem Lebenszeichen einer bekannten Sitzung */
+    model?: SvModel;
+    states?: Record<string, SvStateValue | null>;
+}
+
+/** Antwort des Adapters auf clientSubscribe: Bestätigung für js-controller, dazu das Willkommen */
+export type SvSubscribeAnswer = ({ accepted: true } & SvWelcome) | { accepted: false; error?: string };
+
+/** Pushes Adapter → App */
+export type ServerMessage =
+    { t: 'model'; model: SvModel } | { t: 'states'; states: Record<string, SvStateValue | null> };
+
+/** Anfragen App → Adapter; jede bekommt eine SvReply */
+export type SvRequest =
+    | { t: 'set'; id: string; val: ioBrokerValue }
+    | { t: 'edit'; clientId?: string; edit: SvEdit }
+    /** Verwaltung der Endgeräte-Anpassungen */
+    | { t: 'client'; clientId?: string; request: SvClientAction }
+    | { t: 'history'; id: string; range: SvHistoryRange }
+    /** Diagnose der Erkennung (Mehr → Erkennung) */
+    | { t: 'diagnose' };
+
+export interface SvReply {
+    error?: string;
+    /** Verlauf: Punkte [ts, wert] */
+    points?: [number, number][];
+    report?: SvDiagnosis;
+}
+
+/** Nur Entwicklungs-Server (npm run demo): alles über einen WebSocket unter ./ws */
+export type DevClientMessage =
+    | ({ t: 'hello' } & SvHello)
+    | { t: 'req'; reqId: number; req: SvRequest }
+    /** Socket-Ersatz für Web-Components in der Demo (an Stelle des Sockets von web) */
+    | { t: 'socket'; reqId: number; op: DevSocketOp; args: unknown[] };
+
+export type DevServerMessage =
+    | ServerMessage
+    | { t: 'welcome'; welcome: SvWelcome }
+    | { t: 'reply'; reqId: number; reply: SvReply }
+    | { t: 'socketReply'; reqId: number; result?: unknown; error?: string }
+    /** Geänderter State, den eine Web-Component in der Demo abonniert hat */
+    | { t: 'socketState'; id: string; state: unknown };
+
+/** Was der Socket-Ersatz der Demo kann (Ausschnitt aus WebComponentSocket) */
+export type DevSocketOp =
+    | 'getState'
+    | 'setState'
+    | 'getObject'
+    | 'getObjectView'
+    | 'subscribeState'
+    | 'unsubscribeState'
+    | 'getHistory'
+    | 'sendTo';

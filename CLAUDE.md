@@ -61,9 +61,9 @@ Der `release-guard` im Workflow prüft die Regeln oben maschinell: Ändert ein P
 
 ## Web-Components anderer Adapter
 
-- Standardmäßig aus (Instanz-Einstellung `webComponents`). Jede Anfrage einer Karte läuft über
-  `src/lib/webComponentGateway.ts` und wird gegen `WidgetScope` (`src/lib/webComponents.ts`) geprüft – neue
-  Freigaben dort ergänzen und testen (`webComponents.test.ts`), nie am Gateway vorbei.
+- Standardmäßig aus (Instanz-Einstellung `webComponents`). Karten bekommen den Socket von web und damit die Rechte
+  des angemeldeten web-Benutzers; SmartVis prüft ihre Anfragen nicht selbst. Ihre Dateien liefert web
+  (`/adapter/<Adapter>/`, `/lib/esm/`), der Adapter liest nur die Manifeste (`src/lib/webComponents.ts`).
 - Ausprobieren mit echten Komponenten: `SMARTVIS_WC="echarts=<pfad>/admin" npm run demo` (siehe `DEVELOPMENT.md`).
 
 ## Verteilung über npm

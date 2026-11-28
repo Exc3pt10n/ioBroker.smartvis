@@ -1,64 +1,121 @@
 const path = require('node:path');
 const { expect } = require('chai');
-const WebSocket = require('ws');
 const { readFileSync } = require('node:fs');
 const { tests } = require('@iobroker/testing');
 
 const fixture = name => JSON.parse(readFileSync(path.join(__dirname, 'fixtures', `${name}.json`), 'utf8'));
 
+/** Absender der Nachrichten: die Instanz, die der Harness für sendTo anlegt (an Stelle von web) */
+const SENDER = 'system.adapter.test.0';
+const TARGET = 'system.adapter.smartvis.0';
+let nextMessageId = 100_000;
+let nextSocket = 1;
+
 /**
- * Verbindet sich (mit Wiederholungen, bis der Webserver lauscht) und liefert das erste Model.
- * Mit clientId meldet sich die Verbindung wie die App als Endgerät an.
+ * Eine App, verbunden wie über den Socket von web: clientSubscribe und sendTo an die Instanz, deren Antworten
+ * und Instanz-Nachrichten ("im") kommen in der Messagebox des Absenders an. Die Abos verwaltet js-controller
+ * in der Instanz (uiClientSubscribe), wie bei einer echten Verbindung über web.
  */
-async function connect(port, clientId) {
-    const until = Date.now() + 15000;
-    for (;;) {
-        try {
-            return await connectOnce(port, clientId);
-        } catch (e) {
-            if (Date.now() > until || !/ECONNREFUSED/.test(String(e))) {
-                throw e;
-            }
-            await new Promise(r => setTimeout(r, 300));
+function webApp(harness) {
+    const sid = `socket-${nextSocket++}`;
+    const replies = new Map();
+    /** Pushes an diese Verbindung (model, states) */
+    const pushes = [];
+    const waiting = new Set();
+    // Für Messageboxen meldet der Harness die Nachricht selbst (command, message, callback) statt eines States
+    const onState = (id, msg) => {
+        if (id !== `messagebox.${SENDER}` || !msg) {
+            return;
         }
-    }
-}
+        if (msg.command === 'im' && msg.message?.s === sid) {
+            pushes.push(msg.message.d);
+            waiting.forEach(check => check());
+        } else if (msg.callback?.ack && replies.has(msg.callback.id)) {
+            replies.get(msg.callback.id)(msg.message);
+            replies.delete(msg.callback.id);
+        }
+    };
+    harness.on('stateChange', onState);
 
-function connectOnce(port, clientId) {
-    return new Promise((resolve, reject) => {
-        const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
-        if (clientId) {
-            ws.on('open', () => ws.send(JSON.stringify({ t: 'hello', clientId, name: 'Testgerät' })));
+    function push(command, message, withAnswer, timeout = 10000) {
+        const id = nextMessageId++;
+        const callback = withAnswer ? { message, id, ack: false, time: Date.now() } : undefined;
+        harness.dbConnection.pushMessage(TARGET, { command, message, from: SENDER, callback }, () => undefined);
+        if (!withAnswer) {
+            return Promise.resolve();
         }
-        const timer = setTimeout(() => reject(new Error('Kein Model erhalten')), 10000);
-        ws.on('message', raw => {
-            const msg = JSON.parse(raw.toString());
-            if (msg.t === 'model') {
+        return new Promise((resolve, reject) => {
+            const timer = setTimeout(() => {
+                replies.delete(id);
+                reject(new Error(`No answer to ${command}`));
+            }, timeout);
+            replies.set(id, answer => {
                 clearTimeout(timer);
-                resolve({ ws, model: msg.model });
-            }
+                resolve(answer);
+            });
         });
-        ws.on('error', reject);
-    });
+    }
+
+    return {
+        pushes,
+        /** Anmelden wie die App; wiederholt, bis die Instanz ihre Nachrichten empfängt */
+        async subscribe(data) {
+            const until = Date.now() + 30000;
+            for (;;) {
+                try {
+                    return await push('clientSubscribe', { type: 'smartvis', sid, data }, true, 5000);
+                } catch (e) {
+                    if (Date.now() > until) {
+                        throw e;
+                    }
+                }
+            }
+        },
+        request: (command, message = {}) => push(command, message, true),
+        /** Socket getrennt: web meldet das der Instanz */
+        async close() {
+            await push('clientUnsubscribe', { type: ['smartvis'], sid, reason: 'disconnect' }, false);
+            harness.removeListener('stateChange', onState);
+        },
+        /** Letzter Push dieser Art */
+        last: t => [...pushes].reverse().find(p => p.t === t),
+        /** Wartet, bis ein Push die Bedingung erfüllt */
+        waitFor(match, timeout = 10000) {
+            return new Promise((resolve, reject) => {
+                const check = () => {
+                    const found = pushes.find(match);
+                    if (found) {
+                        waiting.delete(check);
+                        clearTimeout(timer);
+                        resolve(found);
+                    }
+                };
+                const timer = setTimeout(() => {
+                    waiting.delete(check);
+                    reject(new Error('Expected push did not arrive'));
+                }, timeout);
+                waiting.add(check);
+                check();
+            });
+        },
+    };
 }
 
-/** Wartet auf das nächste Model nach einer Änderung */
-function nextModel(ws) {
-    return new Promise((resolve, reject) => {
-        const timer = setTimeout(() => reject(new Error('Kein neues Model')), 10000);
-        const onMessage = raw => {
-            const msg = JSON.parse(raw.toString());
-            if (msg.t === 'model') {
-                clearTimeout(timer);
-                ws.off('message', onMessage);
-                resolve(msg.model);
-            } else if (msg.t === 'error') {
-                clearTimeout(timer);
-                reject(new Error(msg.message));
-            }
-        };
-        ws.on('message', onMessage);
-    });
+async function readState(harness, id) {
+    return new Promise((resolve, reject) => harness.states.getState(id, (err, s) => (err ? reject(err) : resolve(s))));
+}
+
+/** Wert eines States, sobald er den erwarteten erreicht (oder nach 5 s der letzte) */
+async function settledValue(harness, id, expected) {
+    let val;
+    for (let i = 0; i < 50; i++) {
+        val = (await readState(harness, id))?.val;
+        if (val === expected) {
+            break;
+        }
+        await new Promise(r => setTimeout(r, 100));
+    }
+    return val;
 }
 
 // Startet den Adapter in einer echten js-controller-Testinstanz
@@ -71,8 +128,7 @@ tests.integration(path.join(__dirname, '..'), {
             it('liest Geräte, Kanäle, Aufzählungen und Instanz-Konfigurationen aus der Datenbank', async function () {
                 this.timeout(90000);
                 const harness = getHarness();
-                const port = 18097;
-                await harness.changeAdapterConfig('smartvis', { native: { port, ignoreAdapters: 'admin' } });
+                await harness.changeAdapterConfig('smartvis', { native: { ignoreAdapters: 'admin' } });
 
                 // Auszüge aus einem echten Objektbaum: Wetterstation + CCU-Variablen, shuttercontrol, KEBA
                 const objects = { ...fixture('hmip-weather'), ...fixture('shuttercontrol'), ...fixture('kecontact') };
@@ -226,61 +282,54 @@ tests.integration(path.join(__dirname, '..'), {
                 }
 
                 await harness.startAdapterAndWait();
-                const { ws, model } = await connect(port);
+                const app = webApp(harness);
+                const welcome = await app.subscribe(null);
+                expect(welcome).to.include({ accepted: true, protocol: 3 });
+                expect(welcome.heartbeat).to.be.a('number');
+                const { model } = welcome;
+                expect(await settledValue(harness, 'smartvis.0.info.clients', 1)).to.equal(1);
 
-                // Kamerabild: nur das gespeicherte Standbild; das (verstreifte) eufy-Ereignisbild und alles andere 404
+                // Kamerabild: das gespeicherte Standbild (die Datei liefert web unter /smartvis.0/snapshots/C1.jpg aus)
                 expect(model.cameras.map(c => c.name).sort()).to.deep.equal(['Einfahrt', 'Garten']);
                 expect(model.cameras.find(c => c.name === 'Garten').snapshot).to.deep.equal({
                     url: '/files/smartvis.0/snapshots/C1.jpg',
                     ts: 1_700_000_000_000,
                 });
-                const image = await fetch(`http://127.0.0.1:${port}/files/smartvis.0/snapshots/C1.jpg?v=1`);
-                expect(image.status).to.equal(200);
-                expect(image.headers.get('content-type')).to.match(/image\/jpeg/);
-                expect(Buffer.from(await image.arrayBuffer())).to.deep.equal(still);
-                // eufy-next: Ereignisbild des Adapters ist brauchbar und wird ausgeliefert
-                const nextImage = await fetch(
-                    `http://127.0.0.1:${port}/files/eufy-next.0/T8142N0000000011/snapshot.jpg?v=1`,
+                // eufy-next: Ereignisbild des Adapters ist brauchbar
+                const einfahrt = model.cameras.find(c => c.name === 'Einfahrt');
+                expect(einfahrt.pictureUsable).to.equal(true);
+                expect(welcome.states[einfahrt.picture.id].val).to.equal(
+                    '/files/eufy-next.0/T8142N0000000011/snapshot.jpg',
                 );
-                expect(nextImage.status).to.equal(200);
-                expect(Buffer.from(await nextImage.arrayBuffer())).to.deep.equal(nextPicture);
-                for (const path of [
-                    '/files/eusec.0/S1/last_event/C1.jpg',
-                    '/files/smartvis.0/overrides.json',
-                    '/files/eufy-next.0/T8142N0000000011/other.jpg',
-                ]) {
-                    expect((await fetch(`http://127.0.0.1:${port}${path}`)).status).to.equal(404);
-                }
 
                 // Verlauf nur für aufgezeichnete States – sonst Fehler statt Datenbankabfrage
-                const answer = new Promise(resolve => {
-                    ws.on('message', raw => {
-                        const msg = JSON.parse(raw.toString());
-                        if (msg.t === 'history' && msg.reqId === 7) {
-                            resolve(msg);
-                        }
-                    });
-                });
-                ws.send(JSON.stringify({ t: 'history', reqId: 7, id: 'hm-rpc.0.DIM1.4.LEVEL', range: '24h' }));
-                const history = await answer;
-                expect(history.points).to.deep.equal([]);
+                const history = await app.request('history', { id: 'hm-rpc.0.DIM1.4.LEVEL', range: '24h' });
                 // Sprache der Testinstanz: Systemsprache (englisch)
                 expect(history.error).to.match(/No history/);
 
                 // Diagnose der Erkennung (Mehr → Erkennung)
-                const diagnosis = new Promise(resolve => {
-                    ws.on('message', raw => {
-                        const msg = JSON.parse(raw.toString());
-                        if (msg.t === 'diagnose' && msg.reqId === 8) {
-                            resolve(msg);
-                        }
-                    });
-                });
-                ws.send(JSON.stringify({ t: 'diagnose', reqId: 8 }));
-                const report = (await diagnosis).report;
+                const { report } = await app.request('diagnose');
                 expect(report.adapters.find(a => a.adapter === 'hm-rpc')?.devices).to.be.greaterThan(0);
                 expect(report.unmatched).to.be.an('array');
-                ws.close();
+
+                // Schalten: nur freigegebene States; die Bestätigung kommt als Push
+                expect((await app.request('set', { id: 'system.adapter.admin.0.alive', val: false })).error).to.match(
+                    /not released/,
+                );
+                expect(await app.request('set', { id: 'hm-rpc.0.DIM1.4.LEVEL', val: 40 })).to.deep.equal({});
+                const level = await readState(harness, 'hm-rpc.0.DIM1.4.LEVEL');
+                expect(level).to.include({ val: 40, ack: false });
+                await app.waitFor(p => p.t === 'states' && p.states['hm-rpc.0.DIM1.4.LEVEL']?.val === 40);
+
+                // Lebenszeichen einer bekannten Sitzung beantwortet js-controller selbst: Bestätigung ohne Willkommen
+                const beat = await app.subscribe({ known: true });
+                expect(beat?.error).to.equal(undefined);
+                expect(beat?.model).to.equal(undefined);
+                expect((await readState(harness, 'smartvis.0.info.clients'))?.val).to.equal(1);
+
+                // Socket getrennt: Sitzung beendet
+                await app.close();
+                expect(await settledValue(harness, 'smartvis.0.info.clients', 0)).to.equal(0);
 
                 const dimmer = model.devices.find(d => d.id === 'hm-rpc.0.DIM1.4');
                 expect(dimmer, 'Homematic-Dimmer erkannt').to.exist;
@@ -302,8 +351,7 @@ tests.integration(path.join(__dirname, '..'), {
             it('lädt vorhandene Anpassungen und speichert neue im Dateispeicher', async function () {
                 this.timeout(60000);
                 const harness = getHarness();
-                const port = 18099;
-                await harness.changeAdapterConfig('smartvis', { native: { port, allowEdit: true } });
+                await harness.changeAdapterConfig('smartvis', { native: { allowEdit: true } });
 
                 // Vorhandene Anpassung vor dem Start in den Dateispeicher der Instanz legen
                 await harness.objects.setObjectAsync('smartvis.0', {
@@ -319,25 +367,23 @@ tests.integration(path.join(__dirname, '..'), {
                 await harness.objects.writeFileAsync('smartvis.0', 'overrides.json', JSON.stringify(existing));
 
                 await harness.startAdapterAndWait();
-                // Ohne Geräte-Kennung (ältere App): gemeinsame Ausgangsbasis nach kurzer Wartezeit
-                const { ws, model } = await connect(port);
+                // Ohne Geräte-Kennung: gemeinsame Ausgangsbasis
+                const app = webApp(harness);
+                const { model } = await app.subscribe(null);
                 expect(model.editable).to.equal(true);
                 expect(model.rooms.map(r => r.name)).to.include('Vorhanden');
 
                 // Zwei Änderungen direkt hintereinander – keine darf verloren gehen
-                const first = nextModel(ws);
-                ws.send(JSON.stringify({ t: 'edit', edit: { kind: 'createRoom', name: 'Werkstatt' } }));
-                ws.send(
-                    JSON.stringify({
-                        t: 'edit',
-                        edit: { kind: 'room', id: 'custom.vorhanden', patch: { hidden: true } },
-                    }),
-                );
-                await first;
-                const second = await nextModel(ws);
+                const replies = await Promise.all([
+                    app.request('edit', { edit: { kind: 'createRoom', name: 'Werkstatt' } }),
+                    app.request('edit', { edit: { kind: 'room', id: 'custom.vorhanden', patch: { hidden: true } } }),
+                ]);
+                expect(replies).to.deep.equal([{}, {}]);
+                // Das neue Model kommt vor der Antwort
+                const second = app.last('model').model;
                 expect(second.rooms.map(r => r.name)).to.include.members(['Vorhanden', 'Werkstatt']);
                 expect(second.rooms.find(r => r.id === 'custom.vorhanden').hidden).to.equal(true);
-                ws.close();
+                await app.close();
 
                 // Ohne Geräte-Kennung landen Änderungen in der gemeinsamen Ausgangsbasis (Format 2)
                 let saved = JSON.parse(
@@ -350,18 +396,18 @@ tests.integration(path.join(__dirname, '..'), {
                 });
 
                 // Ein Endgerät startet mit einer Kopie der Ausgangsbasis und hat danach eigene Anpassungen
-                const phone = await connect(port, 'testgeraet-0001');
-                expect(phone.model.client).to.include({ id: 'testgeraet-0001', name: 'Testgerät' });
-                expect(phone.model.rooms.map(r => r.name)).to.include('Werkstatt');
-                const changed = nextModel(phone.ws);
-                phone.ws.send(JSON.stringify({ t: 'edit', edit: { kind: 'deleteRoom', id: 'custom.werkstatt' } }));
-                expect((await changed).rooms.map(r => r.name)).to.not.include('Werkstatt');
+                const clientId = 'testgeraet-0001';
+                const phone = webApp(harness);
+                const phoneModel = (await phone.subscribe({ clientId, name: 'Testgerät' })).model;
+                expect(phoneModel.client).to.include({ id: clientId, name: 'Testgerät' });
+                expect(phoneModel.rooms.map(r => r.name)).to.include('Werkstatt');
+                await phone.request('edit', { clientId, edit: { kind: 'deleteRoom', id: 'custom.werkstatt' } });
+                expect(phone.last('model').model.rooms.map(r => r.name)).to.not.include('Werkstatt');
 
                 // Zurücksetzen: dieses Gerät wieder ohne Anpassungen
-                const reset = nextModel(phone.ws);
-                phone.ws.send(JSON.stringify({ t: 'client', request: { action: 'reset' } }));
-                expect((await reset).rooms.map(r => r.name)).to.not.include('Vorhanden');
-                phone.ws.close();
+                await phone.request('client', { clientId, request: { action: 'reset' } });
+                expect(phone.last('model').model.rooms.map(r => r.name)).to.not.include('Vorhanden');
+                await phone.close();
 
                 saved = JSON.parse((await harness.objects.readFile('smartvis.0', 'overrides.json')).file.toString());
                 expect(saved.shared.rooms).to.have.keys('custom.vorhanden', 'custom.werkstatt');
@@ -374,18 +420,15 @@ tests.integration(path.join(__dirname, '..'), {
             it('verweigert Anpassungen, wenn Bearbeiten in den Einstellungen aus ist', async function () {
                 this.timeout(60000);
                 const harness = getHarness();
-                const port = 18098;
-                await harness.changeAdapterConfig('smartvis', { native: { port, allowEdit: false } });
+                await harness.changeAdapterConfig('smartvis', { native: { allowEdit: false } });
                 await harness.startAdapterAndWait();
-                const { ws, model } = await connect(port);
+                const app = webApp(harness);
+                const { model } = await app.subscribe(null);
                 expect(model.editable).to.equal(false);
-                const answer = nextModel(ws).then(
-                    () => 'model',
-                    e => e.message,
-                );
-                ws.send(JSON.stringify({ t: 'edit', edit: { kind: 'createRoom', name: 'Verboten' } }));
-                expect(await answer).to.match(/disabled/);
-                ws.close();
+                const answer = await app.request('edit', { edit: { kind: 'createRoom', name: 'Verboten' } });
+                expect(answer.error).to.match(/disabled/);
+                expect(app.last('model')).to.equal(undefined);
+                await app.close();
             });
         });
     },

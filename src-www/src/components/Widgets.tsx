@@ -8,7 +8,7 @@ import {
     type WebComponentSettingOption,
 } from '@iobroker/web-components';
 import { t } from '../../../src/shared/i18n';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
     WIDGET_KEY_PREFIX,
     type SvCardWidth,
@@ -19,7 +19,8 @@ import {
 } from '../../../src/shared/protocol';
 import { connection, useConnection } from '../connection';
 import {
-    WidgetSocket,
+    componentSocket,
+    findObjects,
     currentTheme,
     defineComponent,
     loadManifest,
@@ -111,8 +112,7 @@ export function WidgetCard({
     const [manifest, setManifest] = useState<WebComponentManifest>();
     const [ready, setReady] = useState(false);
     const [error, setError] = useState<string>();
-    const socket = useMemo(() => new WidgetSocket(widget.id), [widget.id]);
-    useEffect(() => () => socket.dispose(), [socket]);
+    const socket = componentSocket();
 
     // Manifest und Modul laden, dann das Element einmal anlegen
     useEffect(() => {
@@ -137,7 +137,9 @@ export function WidgetCard({
             return;
         }
         const el = document.createElement(component.tag) as WebComponentElement;
-        el.socket = socket;
+        if (socket) {
+            el.socket = socket;
+        }
         element.current = el;
         host.current.replaceChildren(el);
         return () => {
@@ -774,19 +776,14 @@ function SendToField({
             return;
         }
         let cancelled = false;
-        connection
-            .wc({
-                op: 'editorSendTo',
-                adapter: component.adapter,
-                tag: component.tag,
-                instance: request.instance,
-                command: request.command,
-                data: request.data,
-            })
-            .then(
-                answer => !cancelled && setOptions(toSendToOptions(answer)),
-                () => !cancelled && setOptions(null),
-            );
+        const socket = componentSocket();
+        if (!socket) {
+            return;
+        }
+        socket.sendTo(request.instance, request.command, request.data).then(
+            answer => !cancelled && setOptions(toSendToOptions(answer)),
+            () => !cancelled && setOptions(null),
+        );
         return () => {
             cancelled = true;
         };
@@ -862,10 +859,10 @@ function ObjectIdField({
         }
         let cancelled = false;
         const timer = window.setTimeout(() => {
-            connection.wc({ op: 'find', adapter: component.adapter, types, root: setting.root, query }).then(
+            findObjects(types, setting.root, query).then(
                 found => {
                     if (!cancelled) {
-                        setResults(found as { id: string; name: string }[]);
+                        setResults(found);
                         setError(undefined);
                     }
                 },

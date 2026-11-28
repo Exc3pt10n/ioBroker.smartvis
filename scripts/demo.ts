@@ -5,7 +5,7 @@
  */
 import { setLanguage, toLanguage } from '../src/shared/i18n';
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { buildDiagnosis } from '../src/lib/diagnosis';
 import { dwdTree, openweathermapTree } from '../src/lib/fixtures/weather';
 import { eufyNextTree } from '../src/lib/fixtures/eufyNext';
@@ -20,10 +20,10 @@ import {
     registerClient,
     withOverrides,
 } from '../src/lib/clientOverrides';
-import { SmartVisServer } from '../src/lib/server';
+import { SmartVisHub } from '../src/lib/hub';
 import { nodeTimers } from '../src/lib/timers';
-import { WebComponentGateway } from '../src/lib/webComponentGateway';
 import { componentFiles, parseManifest } from '../src/lib/webComponents';
+import { DevServer } from './devServer';
 import type { SvModel, SvStateValue } from '../src/shared/protocol';
 
 type Obj = ioBroker.Object;
@@ -281,7 +281,7 @@ function simulateShutterControl(id: string, val: SvStateValue['val']): void {
         states[sid] = { val: v, ack: true, ts: Date.now() };
         // Wird erst nach dem Serverstart aufgerufen
         // eslint-disable-next-line @typescript-eslint/no-use-before-define
-        server.queueState(sid, states[sid]);
+        hub.queueState(sid, states[sid]);
     };
     const player = /^(alexa2\.0\.Echo-Devices\.[^.]+\.Player)\.control(Play|Pause)$/.exec(id);
     if (player && val === true) {
@@ -740,103 +740,58 @@ const language = toLanguage(process.env.SMARTVIS_LANG || 'de');
 setLanguage(language);
 const result = discover(objects, { language, ignoreAdapters: [] });
 
+// Web-Components: Beispielkomponente aus scripts/demo-components (Adapter "demo"); weitere zum Ausprobieren mit
+// SMARTVIS_WC="echarts=/pfad/zu/ioBroker.echarts/admin;…" (Admin-Ordner, io-package.json liegt daneben)
+const componentDirs: Record<string, string> = { demo: join(__dirname, 'demo-components') };
+for (const part of (process.env.SMARTVIS_WC || '').split(';').filter(Boolean)) {
+    const [adapter, dir] = part.split('=');
+    if (adapter && dir) {
+        componentDirs[adapter] = dir;
+    }
+}
+/** Instanz-Objekte mit common.webComponents, wie die App sie über den Socket von web liest */
+const componentInstances: Record<string, Obj> = Object.fromEntries(
+    Object.entries(componentDirs).map(([adapter, dir]) => {
+        const common =
+            adapter === 'demo'
+                ? { name: 'demo', webComponents: ['webcomponents/demo-value.json'] }
+                : (JSON.parse(readFileSync(join(dir, '..', 'io-package.json'), 'utf8')) as { common: object }).common;
+        const id = `system.adapter.${adapter}.0`;
+        return [id, { _id: id, type: 'instance', common: { ...common, enabled: true }, native: {} } as unknown as Obj];
+    }),
+);
+const allObjects = (): Record<string, Obj> => ({ ...objects, ...componentInstances });
+/** Katalog wie im Adapter (common.webComponents der Instanzen, Manifeste aus den Admin-Ordnern) */
+const catalog = componentFiles(componentInstances).flatMap(
+    ({ adapter, file }) =>
+        parseManifest(adapter, file, JSON.parse(readFileSync(join(componentDirs[adapter], file), 'utf8')))?.info ?? [],
+);
+
 // Anpassungen aus dem Bearbeiten-Modus (in der Demo nur im Speicher)
 // Anpassungen je Endgerät, nur im Speicher (wie overrides.json im Adapter)
 let store = emptyStore();
-
-// Web-Components: Beispielkomponente aus scripts/demo-components (Adapter "demo"), Zugriff wie im Adapter geprüft
-const DEMO_COMPONENTS = join(__dirname, 'demo-components');
-/** Wert an die App melden (nach dem Start des Servers gesetzt) */
-let notifyApp: (id: string, state: SvStateValue) => void = () => undefined;
-const toState = (st: SvStateValue | null | undefined): ioBroker.State | null =>
-    st ? { ...st, lc: st.ts, from: 'system.adapter.demo.0' } : null;
-const gateway = new WebComponentGateway(
-    {
-        getState: id => Promise.resolve(toState(states[id])),
-        setState: (id, val, ack) => {
-            states[id] = { val, ack, ts: Date.now() };
-            notifyApp(id, states[id]);
-            return Promise.resolve();
-        },
-        getObject: id =>
-            Promise.resolve(
-                // History-Instanz der Demo liefert Verläufe (echarts prüft common.getHistory)
-                id === 'system.adapter.sql.0'
-                    ? ({
-                          _id: id,
-                          type: 'instance',
-                          common: { ...objects[id]?.common, name: 'sql', getHistory: true },
-                          native: {},
-                      } as Obj)
-                    : (objects[id] ?? null),
-            ),
-        objectView: (type, start, end) =>
-            Promise.resolve(
-                Object.fromEntries(
-                    Object.entries(objects).filter(([id, o]) => o.type === type && id >= start && id <= end),
-                ),
-            ),
-        sendTo: (instance, command, data) => {
-            if (command === 'getHistory') {
-                const { id } = data as { id: string };
-                return Promise.resolve({ result: demoHistory(id, '24h').map(([ts, val]) => ({ ts, val })) });
-            }
-            return Promise.resolve(null);
-        },
-        subscribeState: () => Promise.resolve(),
-        unsubscribeState: () => Promise.resolve(),
-        defaultHistory: () => Promise.resolve('history.0'),
-    },
-    {
-        widgets: clientId => overridesFor(store, clientId).ui?.widgets || [],
-        canEdit: () => true,
-        language: () => language,
-    },
-);
-// Weitere Komponenten zum Ausprobieren: SMARTVIS_WC="openweathermap=/pfad/zu/iobroker.openweathermap/admin;…"
-const componentDirs: Record<string, string> = { demo: DEMO_COMPONENTS };
-for (const part of (process.env.SMARTVIS_WC || '').split(';').filter(Boolean)) {
-    const [adapter, dir] = part.split('=');
-    componentDirs[adapter] = dir;
-}
-const catalog = Object.entries(componentDirs).flatMap(([adapter, dir]) => {
-    const io = adapter === 'demo' ? null : join(dir, '..', 'io-package.json');
-    const files = io
-        ? componentFiles({
-              [`system.adapter.${adapter}.0`]: {
-                  ...(JSON.parse(readFileSync(io, 'utf8')) as object),
-                  _id: `system.adapter.${adapter}.0`,
-              } as ioBroker.Object,
-          })
-        : [{ adapter, file: 'webcomponents/demo-value.json' }];
-    return files.flatMap(
-        f => parseManifest(adapter, f.file, JSON.parse(readFileSync(join(dir, f.file), 'utf8'))) ?? [],
-    );
-});
-gateway.setCatalog(catalog);
-
 const modelFor = (clientId?: string): SvModel => ({
     ...applyOverrides(result.model, overridesFor(store, clientId), true),
     language,
     client: clientInfo(store, clientId),
-    webComponents: gateway.components(),
+    webComponents: catalog,
 });
 
-const server = new SmartVisServer(
-    { port: Number(process.env.PORT) || 8099, bind: '0.0.0.0', wwwDir: join(__dirname, '..', 'www'), version: 'demo' },
+const hub = new SmartVisHub(
+    { version: 'demo' },
     {
         getModel: modelFor,
         hello: (clientId, name) => {
             const known = !!store.clients[clientId];
             store = registerClient(store, clientId, name, Date.now());
             if (!known) {
-                server.publishModels(false);
+                hub.publishModels(false);
             }
             return Promise.resolve();
         },
         client: (clientId, request) => {
             store = applyClientAction(store, clientId, request);
-            server.publishModels(false);
+            hub.publishModels(false);
             return Promise.resolve();
         },
         history: (id, range) => {
@@ -848,10 +803,9 @@ const server = new SmartVisServer(
             return new Promise(resolve => setTimeout(() => resolve(holdGaps(demoHistory(id, range), step, end)), 250));
         },
         diagnose: () => buildDiagnosis(result, 'de'),
-        file: path => Promise.resolve(demoPicture(path)),
         edit: (clientId, edit) => {
             store = withOverrides(store, clientId, applyEdit(overridesFor(store, clientId), edit));
-            server.publishModels(false, clientId);
+            hub.publishModels(false, clientId);
             return Promise.resolve();
         },
         getStates: () => states,
@@ -862,7 +816,7 @@ const server = new SmartVisServer(
             // Gerät "bestätigt" nach kurzer Verzögerung
             setTimeout(() => {
                 states[id] = { val, ack: true, ts: Date.now() };
-                server.queueState(id, states[id]);
+                hub.queueState(id, states[id]);
                 simulateShutterControl(id, val);
                 simulateSnapshot(id);
                 simulateLivestream(id);
@@ -876,41 +830,15 @@ const server = new SmartVisServer(
                 for (const lamp of (m && groupLamps[m[1]]) || []) {
                     const lid = `${lamp}.${m![2]}`;
                     states[lid] = { val, ack: true, ts: Date.now() };
-                    server.queueState(lid, states[lid]);
+                    hub.queueState(lid, states[lid]);
                 }
             }, 300);
             return Promise.resolve();
-        },
-        webComponents: {
-            gateway,
-            adapterFile: (adapter, path) => {
-                try {
-                    const dir = componentDirs[adapter];
-                    return Promise.resolve(dir ? { data: readFileSync(join(dir, path)) } : null);
-                } catch {
-                    return Promise.resolve(null);
-                }
-            },
-            esmFile: name => {
-                try {
-                    return require.resolve(`@iobroker/web-components/esm/${name}`);
-                } catch {
-                    return undefined;
-                }
-            },
         },
         log: console as unknown as ioBroker.Logger,
     },
     nodeTimers,
 );
-
-// Änderungen der Demo-Werte auch an die Web-Components melden
-const queueState = server.queueState.bind(server);
-notifyApp = (id, state) => server.queueState(id, state);
-server.queueState = (id, state) => {
-    queueState(id, state);
-    gateway.onState(id, toState(state));
-};
 
 /** "Aktuelles Bild" wie eufy-next: nach kurzer Zeit neues Ereignisbild (gleiche Adresse, neuer Zeitstempel) */
 function simulateSnapshot(id: string): void {
@@ -921,7 +849,7 @@ function simulateSnapshot(id: string): void {
     const urlId = `${m[1]}.snapshot.url`;
     setTimeout(() => {
         states[urlId] = { val: states[urlId]?.val ?? null, ack: true, ts: Date.now() };
-        server.queueState(urlId, states[urlId]);
+        hub.queueState(urlId, states[urlId]);
     }, 2000);
 }
 
@@ -938,7 +866,7 @@ function simulateLivestream(id: string): void {
         ] as const) {
             const sid = `${m[1]}.livestream.${key}`;
             states[sid] = { val, ack: true, ts: Date.now() };
-            server.queueState(sid, states[sid]);
+            hub.queueState(sid, states[sid]);
         }
     };
     if (m[2] === 'start') {
@@ -953,7 +881,7 @@ function simulateLivestream(id: string): void {
 function simulateHueScene(id: string, val: unknown): void {
     const set = (sid: string, v: SvStateValue['val']): void => {
         states[sid] = { val: v, ack: true, ts: Date.now() };
-        server.queueState(sid, states[sid]);
+        hub.queueState(sid, states[sid]);
     };
     const scene = /^(hue\.0\.[^.]+)\.scene_/.exec(id);
     const smart = /^(hue\.0\.[^.]+)\.smartScenes\./.exec(id);
@@ -977,7 +905,7 @@ function simulateEnergy(): void {
     const set = (key: string, val: number): void => {
         const id = `${Q}.${key}`;
         states[id] = { val: Math.round(val * 100) / 100, ack: true, ts: Date.now() };
-        server.queueState(id, states[id]);
+        hub.queueState(id, states[id]);
     };
     const pv = Math.max(0, 4.2 + Math.sin(Date.now() / 20000) * 2.5 + (Math.random() - 0.5) * 0.3);
     // Wallbox lädt mit PV-Überschuss, sobald genug Sonne da ist
@@ -986,7 +914,7 @@ function simulateEnergy(): void {
     const setKeba = (key: string, val: number): void => {
         const kid = `kecontact.0.${key}`;
         states[kid] = { val, ack: true, ts: Date.now() };
-        server.queueState(kid, states[kid]);
+        hub.queueState(kid, states[kid]);
     };
     // Wie der kecontact-Adapter: Ladestrom aus dem Überschuss (6–16 A, 1-phasig), p bleibt 0 (kein Zähler)
     const amps = carW > 0 ? Math.min(16, Math.max(6, Math.round(carW / 230))) : 6;
@@ -1012,6 +940,63 @@ function simulateEnergy(): void {
 }
 
 setInterval(simulateEnergy, 2000);
+
+/** State, wie ihn eine Web-Component bekommt (wie ioBroker.State) */
+const toState = (st: SvStateValue | null | undefined): ioBroker.State | null =>
+    st ? { ...st, lc: st.ts, from: 'system.adapter.demo.0' } : null;
+const historyOf = (id: string): { ts: number; val: number }[] =>
+    demoHistory(id, '24h').map(([ts, val]) => ({ ts, val }));
+
+const server = new DevServer(
+    {
+        port: Number(process.env.PORT) || 8099,
+        bind: '0.0.0.0',
+        wwwDir: join(__dirname, '..', 'www'),
+        file: path => Promise.resolve(demoPicture(path)),
+        adapterDirs: componentDirs,
+        esmDir: dirname(require.resolve('@iobroker/web-components/esm/react-19.js')),
+        // Socket-Ersatz für die Web-Components (in ioBroker bekommen sie den Socket von web)
+        socket: (op, args) => {
+            const [a, b, c] = args;
+            switch (op) {
+                case 'getState':
+                    return Promise.resolve(toState(states[String(a)]));
+                case 'setState':
+                    states[String(a)] = { val: b as SvStateValue['val'], ack: c === true, ts: Date.now() };
+                    hub.queueState(String(a), states[String(a)]);
+                    return Promise.resolve();
+                case 'getObject':
+                    return Promise.resolve(allObjects()[String(a)] ?? null);
+                case 'getObjectView': {
+                    const start = typeof b === 'string' ? b : '';
+                    const end = typeof c === 'string' ? c : '香';
+                    return Promise.resolve(
+                        Object.fromEntries(
+                            Object.entries(allObjects()).filter(([id, o]) => o.type === a && id >= start && id <= end),
+                        ),
+                    );
+                }
+                case 'getHistory':
+                    return Promise.resolve(
+                        historyOf(String(a)).map(p => ({ ...p, ack: true, lc: p.ts, from: 'system.adapter.sql.0' })),
+                    );
+                case 'sendTo':
+                    // echarts holt Verläufe per sendTo an die History-Instanz
+                    return Promise.resolve(
+                        b === 'getHistory' ? { result: historyOf(String((c as { id?: unknown })?.id)) } : null,
+                    );
+            }
+        },
+    },
+    hub,
+);
+
+// Geänderte Werte auch an die Web-Components melden
+const queueState = hub.queueState.bind(hub);
+hub.queueState = (id, state) => {
+    queueState(id, state);
+    server.publishSocketState(id, toState(state));
+};
 
 void server.start().then(() => {
     console.log(

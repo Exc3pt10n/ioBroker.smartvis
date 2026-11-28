@@ -7,26 +7,14 @@
             "text": "Web server",
             "size": 3
         },
-        "bind": {
-            "type": "ip",
-            "label": "IP address",
-            "listenOnAllPorts": true,
+        "_serverInfo": {
+            "type": "staticText",
+            "text": "SmartVis runs in the web adapter: open http://<ioBroker>:<web port>/smartvis/. Login and user rights are those of the web instance.",
             "xs": 12,
             "sm": 12,
-            "md": 6,
-            "lg": 4,
-            "xl": 4
-        },
-        "port": {
-            "type": "port",
-            "label": "Port",
-            "min": 1,
-            "max": 65535,
-            "xs": 12,
-            "sm": 12,
-            "md": 6,
-            "lg": 4,
-            "xl": 4
+            "md": 12,
+            "lg": 12,
+            "xl": 12
         },
         "_discovery": {
             "type": "header",
@@ -89,7 +77,7 @@
         "allowEdit": {
             "type": "checkbox",
             "label": "Allow edit mode",
-            "help": "Rename, hide, move and mark favourites in the app. As long as there is no login, anyone on the network can save customisations.",
+            "help": "Rename, hide, move and mark favourites in the app. Without a login in the web adapter, anyone on the network can save customisations.",
             "xs": 12,
             "sm": 12,
             "md": 12,

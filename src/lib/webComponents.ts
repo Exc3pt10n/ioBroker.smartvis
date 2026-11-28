@@ -1,18 +1,10 @@
-import type { SvText, SvWebComponent, SvWidget } from '../shared/protocol';
+import type { SvText, SvWebComponent } from '../shared/protocol';
 
 /**
- * Web-Components anderer Adapter (@iobroker/web-components): Manifeste lesen und festlegen, worauf eine Karte
- * zugreifen darf. Reine Funktionen (getestet); die Anbindung an ioBroker steckt in webComponentGateway.ts.
+ * Web-Components anderer Adapter (@iobroker/web-components): Manifeste lesen und für den Katalog aufbereiten.
+ * Die Dateien liefert web unter /adapter/<Adapter>/ aus, also neben /smartvis/; die Komponenten bekommen den Socket
+ * von web und damit die Rechte des angemeldeten Benutzers.
  */
-
-/** Einstellung laut Manifest (Ausschnitt aus JSON-Config) */
-export interface WcSetting {
-    type: string;
-    adapter?: string;
-    types?: string | string[];
-    root?: string;
-    instance?: string;
-}
 
 interface WcPanel {
     type?: string;
@@ -30,7 +22,7 @@ export interface WcManifest {
     settings?: WcPanel;
 }
 
-/** Komponente im Katalog des Servers: Kurzform für die App plus Manifest für die Zugriffsprüfung */
+/** Komponente im Katalog des Servers: Kurzform für die App plus das geprüfte Manifest */
 export interface WcCatalogEntry {
     info: SvWebComponent;
     manifest: WcManifest;
@@ -114,7 +106,8 @@ export function parseManifest(adapter: string, file: string, raw: unknown): WcCa
     if (typeof m.tag !== 'string' || !TAG.test(m.tag) || !module || !isText(m.name)) {
         return null;
     }
-    const base = `adapter/${adapter}/`;
+    // Relativ zu /smartvis/: web liefert die Admin-Ordner unter /adapter/<Adapter>/ aus
+    const base = `../adapter/${adapter}/`;
     const icon =
         typeof m.icon === 'string'
             ? m.icon.startsWith('data:image/')
@@ -157,150 +150,4 @@ function isText(value: unknown): value is SvText {
         (typeof value === 'string' && value.length > 0) ||
         (!!value && typeof value === 'object' && typeof (value as Record<string, unknown>).en === 'string')
     );
-}
-
-/** Alle Einstellungen eines Manifests (Panel oder Reiter mit Panels) */
-export function manifestSettings(manifest: WcManifest): Record<string, WcSetting> {
-    const result: Record<string, WcSetting> = {};
-    const panel = manifest.settings;
-    if (!panel?.items || typeof panel.items !== 'object') {
-        return result;
-    }
-    const panels: WcPanel[] = panel.type === 'tabs' ? (Object.values(panel.items) as WcPanel[]) : [panel];
-    for (const p of panels) {
-        for (const [key, item] of Object.entries(p?.items || {})) {
-            if (item && typeof item === 'object' && typeof (item as WcSetting).type === 'string') {
-                result[key] = item as WcSetting;
-            }
-        }
-    }
-    return result;
-}
-
-/**
- * Was jede Komponente lesen darf (bereinigt, siehe sanitizeObject): die Systemkonfiguration (Sprache,
- * Standard-History) und Instanzen mit ihrem Zustand – z. B. prüft echarts, ob eine History-Instanz Verläufe liefert
- */
-const READ_ONLY_OBJECTS = new Set(['system.config']);
-const READ_ONLY_PATTERN = /^system\.adapter\.[a-z0-9][a-z0-9_-]*\.\d+(?:\.(?:alive|connected))?$/;
-
-/**
- * Zugriff einer Karte:
- * - lesen und schreiben: die in den Einstellungen gewählten Datenpunkte (objectId), alles unter den Instanzen des
- *   Adapters der Komponente ("echarts.0.…") und unter in den Einstellungen gewählten Instanzen
- * - nur lesen: IDs, die in Objekten stehen, die die Karte lesen durfte (z. B. die Datenpunkte eines echarts-Presets)
- * - sendTo: nur an Instanzen des eigenen Adapters bzw. an gewählte Instanzen
- */
-export class WidgetScope {
-    readonly ids = new Set<string>();
-    readonly prefixes: string[];
-    readonly instances: RegExp[];
-    private readonly learned = new Set<string>();
-
-    constructor(
-        readonly widget: SvWidget,
-        manifest: WcManifest,
-    ) {
-        const prefixes = [`${widget.adapter}.`];
-        const instances = [new RegExp(`^${escapeRegExp(widget.adapter)}\\.\\d+$`)];
-        for (const [key, setting] of Object.entries(manifestSettings(manifest))) {
-            const value = widget.settings[key];
-            if (typeof value !== 'string' || !value) {
-                continue;
-            }
-            if (setting.type === 'objectId' && isObjectId(value)) {
-                this.ids.add(value);
-            } else if (setting.type === 'instance' && /^[a-z0-9][a-z0-9_-]*\.\d+$/.test(value)) {
-                prefixes.push(`${value}.`);
-                instances.push(new RegExp(`^${escapeRegExp(value)}$`));
-            }
-        }
-        this.prefixes = prefixes;
-        this.instances = instances;
-    }
-
-    canWrite(id: string): boolean {
-        return isObjectId(id) && (this.ids.has(id) || this.prefixes.some(p => id.startsWith(p)));
-    }
-
-    canRead(id: string): boolean {
-        return this.canWrite(id) || this.learned.has(id) || READ_ONLY_OBJECTS.has(id) || READ_ONLY_PATTERN.test(id);
-    }
-
-    canSendTo(instance: string): boolean {
-        return this.instances.some(re => re.test(instance));
-    }
-
-    /** IDs aus einem gelesenen Objekt zum Lesen freigeben (höchstens 5000 je Karte) */
-    learn(obj: unknown): void {
-        for (const id of idsIn(obj)) {
-            if (this.learned.size >= 5000) {
-                return;
-            }
-            this.learned.add(id);
-        }
-    }
-}
-
-const OBJECT_ID = /^[A-Za-z0-9_-][^*?\s"'`\\]{0,250}$/;
-
-export function isObjectId(id: unknown): id is string {
-    return typeof id === 'string' && OBJECT_ID.test(id) && id.includes('.');
-}
-
-/** Zeichenketten in einem Objekt, die wie State-IDs einer Instanz aussehen ("hm-rpc.0.ABC.1.TEMPERATURE") */
-export function idsIn(obj: unknown, found = new Set<string>(), depth = 0): Set<string> {
-    if (depth > 12 || found.size > 5000) {
-        return found;
-    }
-    if (typeof obj === 'string') {
-        if (
-            /^(?:[a-z0-9][a-z0-9_-]*\.\d+\.|0_userdata\.0\.|alias\.0\.)[^\s*?"'`\\]+$/i.test(obj) &&
-            obj.length <= 250
-        ) {
-            found.add(obj);
-        }
-    } else if (Array.isArray(obj)) {
-        for (const item of obj) {
-            idsIn(item, found, depth + 1);
-        }
-    } else if (obj && typeof obj === 'object') {
-        for (const value of Object.values(obj)) {
-            idsIn(value, found, depth + 1);
-        }
-    }
-    return found;
-}
-
-/** Vertrauliches entfernen: system.config nur mit common, Instanz- und Host-Objekte ohne native/Passwörter */
-export function sanitizeObject(id: string, obj: ioBroker.Object | null | undefined): ioBroker.Object | null {
-    if (!obj) {
-        return null;
-    }
-    if (id === 'system.config') {
-        return { _id: obj._id, type: obj.type, common: obj.common, native: {} } as ioBroker.Object;
-    }
-    if (id.startsWith('system.')) {
-        return { ...obj, native: {} } as ioBroker.Object;
-    }
-    return obj;
-}
-
-/** Arten von Objekten, die eine Karte über getObjectViewSystem suchen darf */
-export const VIEW_TYPES = new Set(['state', 'channel', 'device', 'folder', 'chart', 'meta', 'config', 'script']);
-
-function escapeRegExp(text: string): string {
-    return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-/** Name eines Objekts als Text in der Sprache der Oberfläche */
-export function objectName(obj: ioBroker.Object, lang: string): string {
-    const name = obj.common?.name as SvText | undefined;
-    if (typeof name === 'string') {
-        return name;
-    }
-    if (name && typeof name === 'object') {
-        return name[lang] || name.en || Object.values(name)[0] || '';
-    }
-    return '';
 }

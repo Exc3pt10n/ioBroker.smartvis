@@ -1,5 +1,4 @@
 import * as utils from '@iobroker/adapter-core';
-import { join } from 'node:path';
 import { CameraSnapshots, fetchFrame } from './lib/cameraSnapshots';
 import { buildDiagnosis } from './lib/diagnosis';
 import { discover, type DiscoveryResult } from './lib/discovery';
@@ -15,10 +14,10 @@ import {
     withOverrides,
 } from './lib/clientOverrides';
 import { applyEdit, applyOverrides } from './lib/overrides';
-import { SmartVisServer } from './lib/server';
+import { SmartVisHub } from './lib/hub';
 import { Debounce, REDISCOVER_MAX_WAIT_MS, rediscoverDelayMs } from './lib/timers';
-import { WebComponentGateway } from './lib/webComponentGateway';
-import { componentFiles, parseManifest, type WcCatalogEntry } from './lib/webComponents';
+import { type SubscribeInfo, WebClients } from './lib/webClients';
+import { componentFiles, parseManifest } from './lib/webComponents';
 import { type SvLanguage, setLanguage, t, toLanguage } from './shared/i18n';
 import type {
     SvClientAction,
@@ -27,6 +26,8 @@ import type {
     SvModel,
     SvOverrideStore,
     SvStateValue,
+    SvSubscribeAnswer,
+    SvWebComponent,
     ioBrokerValue,
 } from './shared/protocol';
 
@@ -37,7 +38,12 @@ const OVERRIDES_FILE = 'overrides.json';
 const NO_INVERTED: InvertMap = new Map();
 
 class SmartVis extends utils.Adapter {
-    private server?: SmartVisServer;
+    /** Angemeldete Apps; sie sind über den Socket des web-Adapters verbunden */
+    private hub?: SmartVisHub;
+    private webClients?: WebClients;
+    /** Erfüllt nach der ersten Erkennung: erst dann bekommen Apps ein Model */
+    private readonly started: Promise<void>;
+    private markStarted: () => void = () => undefined;
     private discovery?: DiscoveryResult;
     private snapshots?: CameraSnapshots;
     /** Anpassungen je Endgerät (overrides.json) */
@@ -53,19 +59,55 @@ class SmartVis extends utils.Adapter {
     /** Sprache der Oberfläche und der erzeugten Namen */
     private uiLanguage: SvLanguage = 'en';
     /** Web-Components anderer Adapter (nur wenn in der Instanz erlaubt) */
-    private gateway?: WebComponentGateway;
+    /** Web-Components der installierten Adapter (common.webComponents), nur mit der Einstellung webComponents */
+    private webComponents: SvWebComponent[] = [];
 
     public constructor(options: Partial<utils.AdapterOptions> = {}) {
-        super({ ...options, name: 'smartvis' });
+        // Abos der Apps (clientSubscribe über web) verwaltet js-controller, samt Lebenszeichen und Abmeldung
+        super({
+            ...options,
+            name: 'smartvis',
+            uiClientSubscribe: info => this.onClientSubscribe(info),
+            uiClientUnsubscribe: info => this.webClients?.unsubscribe(info),
+        });
+        this.started = new Promise(resolve => (this.markStarted = resolve));
         this.on('ready', this.onReady.bind(this));
         this.on('stateChange', this.onStateChange.bind(this));
         this.on('objectChange', this.onObjectChange.bind(this));
+        this.on('message', this.onMessage.bind(this));
         this.on('unload', this.onUnload.bind(this));
     }
 
     private async onReady(): Promise<void> {
         this.uiLanguage = await this.resolveLanguage();
         setLanguage(this.uiLanguage);
+        this.hub = new SmartVisHub(
+            { version: this.version || '0.0.0' },
+            {
+                getModel: clientId => this.modelFor(clientId),
+                hello: (clientId, name) => this.queue(() => this.registerClient(clientId, name)),
+                client: (clientId, request) => this.queue(() => this.clientAction(clientId, request)),
+                getStates: () => presentStates(this.states, this.inverted()),
+                setState: (id, val, user) => this.writeState(id, val, user),
+                edit: (clientId, edit) => this.queue(() => this.applyAndSave(clientId, edit)),
+                history: (id, range) => this.readHistory(id, range),
+                diagnose: () => {
+                    if (!this.discovery) {
+                        throw new Error(t('Discovery is still running'));
+                    }
+                    return buildDiagnosis(this.discovery, this.uiLanguage);
+                },
+                onClientCountChange: count =>
+                    void this.setState('info.clients', count, true).catch(e =>
+                        this.log.warn(`Client count could not be set: ${(e as Error).message}`),
+                    ),
+                log: this.log,
+            },
+            this,
+        );
+        this.webClients = new WebClients(this, this.hub);
+        // Nach einem Neustart ist niemand angemeldet: die Apps melden sich mit dem nächsten Lebenszeichen wieder
+        await this.setState('info.clients', 0, true);
         await this.loadOverrides();
         await this.removeEventFiles();
         this.snapshots = new CameraSnapshots(
@@ -82,66 +124,19 @@ class SmartVis extends utils.Adapter {
                 write: (meta, path, data) => this.writeFileAsync(meta, path, data),
             },
             fetchFrame,
-            () => this.server?.publishModels(false),
+            () => this.hub?.publishModels(false),
             message => this.log.debug(message),
             this,
         );
         await this.snapshots.load();
-        if (this.config.webComponents === true) {
-            this.gateway = this.createGateway();
-        }
         await this.runDiscovery();
 
-        this.server = new SmartVisServer(
-            {
-                port: Number(this.config.port) || 8099,
-                bind: this.config.bind || '0.0.0.0',
-                wwwDir: join(__dirname, '..', 'www'),
-                version: this.version || '0.0.0',
-            },
-            {
-                getModel: clientId => this.modelFor(clientId),
-                hello: (clientId, name) => this.queue(() => this.registerClient(clientId, name)),
-                client: (clientId, request) => this.queue(() => this.clientAction(clientId, request)),
-                getStates: () => presentStates(this.states, this.inverted()),
-                setState: (id, val) => this.writeState(id, val),
-                edit: (clientId, edit) => this.queue(() => this.applyAndSave(clientId, edit)),
-                history: (id, range) => this.readHistory(id, range),
-                file: path => this.readCameraFile(path),
-                ...(this.gateway && {
-                    webComponents: {
-                        gateway: this.gateway,
-                        adapterFile: (adapter, path) => this.readAdapterFile(adapter, path),
-                        esmFile: name => esmFile(name),
-                    },
-                }),
-                diagnose: () => {
-                    if (!this.discovery) {
-                        throw new Error(t('Discovery is still running'));
-                    }
-                    return buildDiagnosis(this.discovery, this.uiLanguage);
-                },
-                onClientCountChange: count =>
-                    void this.setState('info.clients', count, true).catch(e =>
-                        this.log.warn(`Client count could not be set: ${(e as Error).message}`),
-                    ),
-                log: this.log,
-            },
-            this,
+        this.markStarted();
+        this.log.info(
+            `SmartVis is ready: open /smartvis/ on the web adapter${
+                this.config.allowEdit === false ? ' (edit mode disabled)' : ''
+            }`,
         );
-
-        try {
-            await this.server.start();
-            this.log.info(
-                `SmartVis is running on http://${this.config.bind || '0.0.0.0'}:${this.config.port}${
-                    this.config.allowEdit === false ? ' (edit mode disabled)' : ''
-                }`,
-            );
-        } catch (e) {
-            this.log.error(`Web server could not be started: ${(e as Error).message}`);
-            this.terminate?.(utils.EXIT_CODES.ADAPTER_REQUESTED_TERMINATION);
-            return;
-        }
 
         // Objektänderungen → Neu-Erkennung (entprellt)
         await this.subscribeForeignObjectsAsync('*');
@@ -171,7 +166,7 @@ class SmartVis extends utils.Adapter {
 
         this.snapshots?.setCameras(this.discovery.model.cameras ?? []);
         await this.syncSubscriptions(this.discovery.stateIds);
-        if (this.gateway) {
+        if (this.config.webComponents === true) {
             await this.loadWebComponents();
         }
 
@@ -193,7 +188,7 @@ class SmartVis extends utils.Adapter {
         if (!this.discovery) {
             return;
         }
-        this.server?.publishModels(withStates);
+        this.hub?.publishModels(withStates);
     }
 
     /** Erkanntes Model mit den Anpassungen eines Endgeräts */
@@ -212,56 +207,8 @@ class SmartVis extends utils.Adapter {
             ...(cameras && { cameras }),
             language: this.uiLanguage,
             client: clientInfo(this.store, clientId),
-            ...(this.gateway && { webComponents: this.gateway.components() }),
+            ...(this.config.webComponents === true && { webComponents: this.webComponents }),
         };
-    }
-
-    /** Socket-Nachbildung für Web-Components: Zugriff auf ioBroker, geprüft je Karte im Gateway */
-    private createGateway(): WebComponentGateway {
-        return new WebComponentGateway(
-            {
-                getState: id => this.getForeignStateAsync(id),
-                setState: async (id, val, ack) => {
-                    await this.setForeignStateAsync(id, val, ack);
-                },
-                getObject: id => this.getForeignObjectAsync(id),
-                objectView: async (type, start, end) => {
-                    const view = await this.getObjectViewAsync('system', type as 'state', {
-                        startkey: start,
-                        endkey: end,
-                    });
-                    const result: Record<string, ioBroker.Object> = {};
-                    for (const row of view?.rows || []) {
-                        if (row.value) {
-                            result[row.id] = row.value;
-                        }
-                    }
-                    return result;
-                },
-                sendTo: (instance, command, data, timeout) =>
-                    this.sendToAsync(instance, command, data as ioBroker.MessagePayload, { timeout }),
-                subscribeState: async id => {
-                    if (!this.subscribed.has(id)) {
-                        await this.subscribeForeignStatesAsync(id);
-                    }
-                },
-                unsubscribeState: async id => {
-                    if (!this.subscribed.has(id)) {
-                        await this.unsubscribeForeignStatesAsync(id);
-                    }
-                },
-                defaultHistory: async () => {
-                    const config = await this.getForeignObjectAsync('system.config');
-                    const instance = (config?.common as { defaultHistory?: unknown } | undefined)?.defaultHistory;
-                    return typeof instance === 'string' && instance ? instance : undefined;
-                },
-            },
-            {
-                widgets: clientId => overridesFor(this.store, clientId).ui?.widgets || [],
-                canEdit: () => this.config.allowEdit !== false,
-                language: () => this.uiLanguage,
-            },
-        );
     }
 
     /** Manifeste der Web-Components aller installierten Adapter (common.webComponents) */
@@ -272,13 +219,13 @@ class SmartVis extends utils.Adapter {
         } catch (e) {
             this.log.warn(`Instances could not be read: ${(e as Error).message}`);
         }
-        const entries: WcCatalogEntry[] = [];
+        const entries: SvWebComponent[] = [];
         for (const { adapter, file } of componentFiles(instances)) {
             try {
                 const { file: content } = await this.readFileAsync(`${adapter}.admin`, file);
                 const entry = parseManifest(adapter, file, JSON.parse(content.toString()));
                 if (entry) {
-                    entries.push(entry);
+                    entries.push(entry.info);
                 } else {
                     this.log.debug(`Web component ${adapter}/${file} has no usable manifest`);
                 }
@@ -286,17 +233,8 @@ class SmartVis extends utils.Adapter {
                 this.log.debug(`Web component ${adapter}/${file} could not be read: ${(e as Error).message}`);
             }
         }
-        this.gateway?.setCatalog(entries);
-        this.log.debug(`Web components: ${entries.map(e => `${e.info.adapter}/${e.info.tag}`).join(', ') || 'none'}`);
-    }
-
-    private async readAdapterFile(adapter: string, path: string): Promise<{ data: Buffer; mimeType?: string } | null> {
-        try {
-            const { file, mimeType } = await this.readFileAsync(`${adapter}.admin`, path);
-            return { data: Buffer.isBuffer(file) ? file : Buffer.from(file), mimeType };
-        } catch {
-            return null;
-        }
+        this.webComponents = entries;
+        this.log.debug(`Web components: ${entries.map(e => `${e.adapter}/${e.tag}`).join(', ') || 'none'}`);
     }
 
     private async loadOverrides(): Promise<void> {
@@ -352,7 +290,7 @@ class SmartVis extends utils.Adapter {
         if (!known) {
             this.log.info(`New client registered: ${next.clients[clientId].name}`);
             // Geräteliste der anderen Clients aktualisieren
-            this.server?.publishModels(false);
+            this.hub?.publishModels(false);
         }
     }
 
@@ -363,7 +301,7 @@ class SmartVis extends utils.Adapter {
         const next = withOverrides(this.store, clientId, applyEdit(overridesFor(this.store, clientId), edit));
         await this.save(next);
         // Nur dieses Gerät sieht die Änderung (ohne Kennung: alle ohne Kennung)
-        this.server?.publishModels(false, clientId);
+        this.hub?.publishModels(false, clientId);
     }
 
     private async clientAction(clientId: string | undefined, request: SvClientAction): Promise<void> {
@@ -372,7 +310,7 @@ class SmartVis extends utils.Adapter {
         }
         await this.save(applyClientAction(this.store, clientId, request));
         this.log.info(`Customizations: ${request.action}${clientId ? ` (${this.store.clients[clientId]?.name})` : ''}`);
-        this.server?.publishModels(false);
+        this.hub?.publishModels(false);
     }
 
     /**
@@ -407,18 +345,13 @@ class SmartVis extends utils.Adapter {
         const wanted = new Set(ids);
         for (const id of this.subscribed) {
             if (!wanted.has(id)) {
-                // Von einer Web-Component weiter gebraucht: Abo behalten
-                if (!this.gateway?.wantsState(id)) {
-                    await this.unsubscribeForeignStatesAsync(id);
-                }
+                await this.unsubscribeForeignStatesAsync(id);
                 delete this.states[id];
             }
         }
         const added = ids.filter(id => !this.subscribed.has(id));
         for (const id of added) {
-            if (!this.gateway?.wantsState(id)) {
-                await this.subscribeForeignStatesAsync(id);
-            }
+            await this.subscribeForeignStatesAsync(id);
         }
         this.subscribed = wanted;
 
@@ -482,49 +415,45 @@ class SmartVis extends utils.Adapter {
     }
 
     /**
-     * Kamerabild aus dem ioBroker-Dateispeicher: von SmartVis gespeicherte Standbilder aus dem Livestream
-     * ("/files/smartvis.0/snapshots/<Kamera>.jpg") und das aktuelle Ereignisbild von eufy-next – keine beliebigen Dateien.
+     * Nur freigegebene States der Erkennung. Mit user (Benutzer der Verbindung zu web) prüft js-controller dessen
+     * Rechte, wie bei jedem Schreiben über web.
      */
-    private async readCameraFile(path: string): Promise<{ data: Buffer; mimeType?: string } | null> {
-        // Standbilder aus dem Livestream (eusec: dessen Ereignisbilder sind seit 2026 unbrauchbar) und brauchbare
-        // Ereignisbilder (eufy-next) – jeweils nur der Pfad, auf den die Kamera gerade verweist
-        const allowed =
-            !!this.snapshots?.hasPicture(path) ||
-            (this.discovery?.model.cameras || []).some(
-                c => c.pictureUsable && c.picture && this.states[c.picture.id]?.val === path,
-            );
-        const m = /^\/files\/([^/]+)\/(.+)$/.exec(path);
-        if (!allowed || !m || m[2].split('/').includes('..')) {
-            return null;
-        }
-        try {
-            const { file, mimeType } = await this.readFileAsync(m[1], m[2]);
-            return { data: Buffer.isBuffer(file) ? file : Buffer.from(file), mimeType };
-        } catch {
-            return null;
-        }
-    }
-
-    private async writeState(id: string, val: ioBrokerValue): Promise<void> {
+    private async writeState(id: string, val: ioBrokerValue, user?: string): Promise<void> {
         if (!this.discovery?.writableIds.has(id)) {
             throw new Error(t('State {id} is not released', { id }));
         }
-        await this.setForeignStateAsync(id, invertNumber(val, this.inverted().get(id)), false);
+        await this.setForeignStateAsync(id, invertNumber(val, this.inverted().get(id)), false, user ? { user } : {});
+    }
+
+    /** Neue App über den Socket von web; vor der ersten Erkennung wartet sie */
+    private async onClientSubscribe(info: SubscribeInfo): Promise<SvSubscribeAnswer> {
+        await this.started;
+        return this.webClients ? this.webClients.subscribe(info) : { accepted: false, error: 'SmartVis is not ready' };
+    }
+
+    /** Anfragen der App über den web-Adapter; vor der ersten Erkennung warten sie */
+    private onMessage(obj: ioBroker.Message): void {
+        if (!obj?.command) {
+            return;
+        }
+        void this.started.then(() => {
+            if (!this.webClients?.handle(obj) && obj.callback) {
+                this.sendTo(obj.from, obj.command, { error: `Unknown command "${obj.command}"` }, obj.callback);
+            }
+        });
     }
 
     private onStateChange(id: string, state: ioBroker.State | null | undefined): void {
-        this.gateway?.onState(id, state);
         if (!this.subscribed.has(id)) {
             return;
         }
         const value = toValue(state);
         this.states[id] = value;
         this.snapshots?.onState(id, value);
-        this.server?.queueState(id, presentValue(id, value, this.inverted()));
+        this.hub?.queueState(id, presentValue(id, value, this.inverted()));
     }
 
-    private onObjectChange(id: string, obj: ioBroker.Object | null | undefined): void {
-        this.gateway?.onObject(id, obj);
+    private onObjectChange(id: string): void {
         // Eigene Objekte und System-Objekte ignorieren – außer Instanz-Konfigurationen (z. B. shuttercontrol)
         const isInstanceConfig = /^system\.adapter\.[^.]+\.\d+$/.test(id);
         if (id.startsWith(`${this.namespace}.`) || (id.startsWith('system.') && !isInstanceConfig)) {
@@ -534,19 +463,12 @@ class SmartVis extends utils.Adapter {
     }
 
     private onUnload(callback: () => void): void {
-        this.snapshots?.stopAll();
-        Promise.resolve(this.server?.stop())
-            .catch(() => undefined)
-            .finally(() => callback());
-    }
-}
-
-/** Lokaler Pfad des gemeinsamen React-Moduls aus dem Paket `@iobroker/web-components` */
-function esmFile(name: string): string | undefined {
-    try {
-        return require.resolve(`@iobroker/web-components/esm/${name}`);
-    } catch {
-        return undefined;
+        try {
+            this.snapshots?.stopAll();
+            this.hub?.stop();
+        } finally {
+            callback();
+        }
     }
 }
 

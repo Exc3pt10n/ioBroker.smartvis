@@ -29,7 +29,7 @@ SmartVis erkennt Geräte und Räume automatisch und zeigt sie ohne manuelles Anl
   - **Je Endgerät:** Jedes Handy, Tablet bzw. jeder Browser hat eigene Anpassungen (erkannt an einer im Browser gespeicherten Kennung). Neue Geräte starten mit den gemeinsamen Anpassungen aus der Zeit vor 0.2.0
   - Unter **Mehr → Anpassungen**: Gerät umbenennen, Anpassungen eines anderen Geräts übernehmen, **dieses Gerät** oder **alle Geräte** auf den Ausgangszustand (automatische Erkennung) zurücksetzen, alte Geräte entfernen
   - Gespeichert im ioBroker-Dateispeicher (`smartvis.0/overrides.json`, Teil von Backups); Anpassungen hängen an stabilen Objekt-IDs und überleben Neu-Erkennungen
-  - Im Admin abschaltbar („Bearbeiten-Modus erlauben“) – solange es keinen Login gibt, kann sonst jeder im Netz Anpassungen speichern
+  - Im Admin abschaltbar („Bearbeiten-Modus erlauben“) – ohne Anmeldung im web-Adapter kann sonst jeder im Netz Anpassungen speichern
 - **Detailansicht** je Gerät (Bottom-Sheet auf dem Handy, Dialog am Desktop; öffnet per ⋯-Knopf, langem Drücken oder Tap auf Geräte ohne Schaltfunktion; Zurück-Taste schließt):
   - Licht: Ein/Aus, Helligkeit, Farbtemperatur (Mired oder Kelvin), Farbe
   - Rollladen: Position, Auf/Stopp/Zu, Automatik aus shuttercontrol
@@ -62,7 +62,7 @@ SmartVis erkennt Geräte und Räume automatisch und zeigt sie ohne manuelles Anl
 - **Diagnose der Erkennung** unter Mehr → Erkennung: erkannte Geräte je Adapter, Kanäle ohne Kachel mit Grund und Datenpunkten, anonymer Bericht zum Teilen
 - Adapterspezifische Regeln gegen Kachel-Rauschen: Homematic IP nur den ersten virtuellen Kanal je Ausgang (keine Wartungs-, Tasten-, Wochenprofil- oder Schwellwert-Kanäle), Hue ohne Sensoren, Smart Scenes, Entertainment-Bereiche und Altlasten der alten Objektstruktur, Alexa nur Player
 - **Karten aus anderen Adaptern** (optional, standardmäßig aus): Diagramme, Karten, Kalender und mehr als [Web-Components](https://github.com/ioBroker/web-components) anderer Adapter (z. B. `echarts`, `openweathermap`, `dwd`, `fullcalendar`) auf der Startseite – siehe unten
-- Eigener Webserver mit WebSocket-API; die App erhält nur erkannte States, Schreibzugriffe nur auf freigegebene States (Karten aus anderen Adaptern: siehe unten)
+- Läuft im ioBroker-**web-Adapter** (`/smartvis/`): Anmeldung, HTTPS und Benutzerrechte kommen von der web-Instanz; die App erhält nur erkannte States, Schreibzugriffe nur auf freigegebene States
 - **Energie-Sicht** mit Energiefluss (PV, Haus, Batterie, Netz, Auto) und Tageswerten über Adapter-Profile:
   - [ioBroker.qhome-ess-hyb-g2](https://github.com/Exc3pt10n/ioBroker.qhome-ess-hyb-g2) (QCells Q.HOME+ ESS HYB-G2) – inkl. zusätzlicher PV-Erzeuger (`PvPwTotal`/`PvPwExt`) und aller Energiezähler (Tag, Monat, Quartal, Halbjahr, Jahr jeweils mit Vorperiode, Gesamt)
   - `toshiba-ac` (Toshiba-Klimageräte): je Gerät eine Kachel „Klimaanlage“ im passenden Raum; Detailansicht mit Ein/Aus, Betriebsart, Solltemperatur (in ganzen Grad), Lüfterstufe und Lamellen, weitere Einstellungen (Sonderfunktion, Kaminmodus, Leistungsbegrenzung) als Auswahlfelder
@@ -85,16 +85,22 @@ SmartVis erkennt Geräte und Räume automatisch und zeigt sie ohne manuelles Anl
 
 ## Installation
 
-SmartVis wird über npm bzw. das ioBroker-Repository verteilt. Sobald der Adapter im Repository „latest“ ist, wird er wie jeder andere Adapter in der Admin-Oberfläche unter *Adapter* installiert; danach eine Instanz anlegen und `http://<iobroker>:8099` öffnen.
+SmartVis wird über npm bzw. das ioBroker-Repository verteilt. Sobald der Adapter im Repository „latest“ ist, wird er wie jeder andere Adapter in der Admin-Oberfläche unter *Adapter* installiert; danach eine Instanz anlegen.
 
-Voraussetzungen: js-controller ≥ 6.0.11, Admin ≥ 7.6.20, Node.js ≥ 22.
+SmartVis hat keinen eigenen Webserver, sondern läuft im **web-Adapter**. Es braucht also eine web-Instanz – mit ihrem integrierten Socket (Standard) oder einer `ws`-/`socketio`-Instanz, nicht „keiner“. Aufruf über `http://<iobroker>:<web-Port>/smartvis/` (Standard-Port von web ist `8082`, z. B. `http://192.168.1.10:8082/smartvis/`); dorthin führen auch die Kachel auf der Startseite von web und der Link in der Instanzliste. Auf dem Handy „Zum Startbildschirm hinzufügen“ wählen, dann startet SmartVis wie eine App.
+
+Bei mehreren SmartVis-Instanzen wählt `?instance=` die Instanz: `/smartvis/?instance=1` öffnet `smartvis.1` (ohne Angabe `smartvis.0`).
+
+Voraussetzungen: js-controller ≥ 6.0.11, Admin ≥ 7.6.20, web ≥ 7.0.3, Node.js ≥ 22.
+
+**Anmeldung und Rechte** sind die der web-Instanz: Ist SmartVis von außerhalb des Heimnetzes erreichbar, dort die Authentifizierung (und HTTPS) einschalten. Der Benutzer braucht das Recht, Nachrichten an Instanzen zu senden (`sendto`). Ab web 9.1.13 und js-controller 7.2.5 schaltet SmartVis mit den Rechten des angemeldeten Benutzers, mit älteren Versionen mit seinen eigenen. Ohne Anmeldung in web kann jeder im Netzwerk SmartVis bedienen – dann nur im Heimnetz oder über VPN nutzen.
+
+**Umstieg von Version 0.19 und älter:** Früher lief SmartVis mit eigenem Webserver auf Port 8099. Lesezeichen und die App auf dem Startbildschirm unter der neuen Adresse neu anlegen. Der Browser speichert die Gerätekennung je Adresse, deshalb melden sich die Endgeräte neu an; ihre bisherigen Anpassungen lassen sich unter *Mehr → Anpassungen → Übernehmen von* übernehmen.
 
 ## Konfiguration
 
 | Einstellung | Standard | Beschreibung |
 |---|---|---|
-| IP-Adresse | `0.0.0.0` | Netzwerk-Interface des Webservers |
-| Port | `8099` | Aufruf: `http://<iobroker>:8099` |
 | Sprache | Systemsprache | Oberfläche und erzeugte Gerätenamen (Deutsch oder Englisch; auch für mehrsprachige Objektnamen) |
 | Neu-Erkennung | `10` s | Wartezeit nach Objektänderungen; spätestens 5 Minuten nach der ersten Änderung, auch wenn sich Objekte weiter ändern |
 | Ignorierte Adapter | `system,admin,…,iot` | Werden bei der Erkennung übersprungen |
@@ -109,7 +115,7 @@ Adapter können eigene Karten als Web-Components mitbringen (in ihrer `io-packag
 2. In der App auf der Startseite *Bearbeiten* (✎) → *+ Karte aus einem anderen Adapter hinzufügen*, Komponente wählen und ihre Einstellungen ausfüllen; Datenpunkte lassen sich nach ID oder Name suchen.
 3. Überschrift, Höhe (⚙ an der Karte) und auf dem Desktop die Breite (⅓, ½, ⅔, ganz) lassen sich jederzeit ändern; Karten werden wie die anderen Bereiche verschoben und ausgeblendet – je Endgerät.
 
-Der Code einer solchen Karte stammt aus dem anderen Adapter und läuft in der App. SmartVis erlaubt jeder Karte nur, was zu ihr gehört: die in ihren Einstellungen gewählten Datenpunkte und alles unterhalb der Instanzen ihres eigenen Adapters (lesen und schalten), Datenpunkte, die in Objekten stehen, die sie lesen durfte (nur lesen, z. B. die Linien eines echarts-Presets), Instanz-Objekte ohne deren Konfiguration und Nachrichten an den eigenen Adapter. Da es noch keinen Login gibt, kann jeder, der SmartVis öffnen kann, diese Karten nutzen – die Einstellung also nur einschalten, wenn sie gebraucht wird.
+Der Code einer solchen Karte stammt aus dem anderen Adapter und läuft in der App. Sie bekommt den Socket von web und damit die Rechte des angemeldeten web-Benutzers – SmartVis prüft ihre Anfragen nicht selbst. Die Einstellung also nur einschalten, wenn sie gebraucht wird, und in web die Anmeldung aktivieren, wenn andere SmartVis öffnen können.
 
 ## Entwicklung
 

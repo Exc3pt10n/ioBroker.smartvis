@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "smartvis",
-        "version": "0.19.2",
+        "version": "0.20.0",
         "news": {
+            "0.20.0": {
+                "en": "Breaking: SmartVis now runs in the web adapter (http://<ioBroker>:<web port>/smartvis/) instead of its own web server on port 8099; it uses the login and user rights of web. End devices register anew – take over previous customizations under More → Customizations. Cards from other adapters get the socket of web and with it the rights of the logged-in user",
+                "de": "Breaking: SmartVis läuft jetzt im web-Adapter (http://<ioBroker>:<web-Port>/smartvis/) statt mit eigenem Webserver auf Port 8099; Anmeldung und Benutzerrechte kommen von web. Endgeräte melden sich neu an – frühere Anpassungen unter Mehr → Anpassungen übernehmen. Karten aus anderen Adaptern bekommen den Socket von web und damit die Rechte des angemeldeten Benutzers",
+                "ru": "Breaking: SmartVis теперь работает в адаптере web (http://<ioBroker>:<порт web>/smartvis/) вместо собственного веб-сервера на порту 8099; вход и права пользователей берутся из web. Устройства регистрируются заново – прежние настройки можно перенести в «Ещё → Настройки». Карточки других адаптеров получают сокет web и вместе с ним права вошедшего пользователя",
+                "pt": "Breaking: o SmartVis passa a funcionar no adaptador web (http://<ioBroker>:<porta web>/smartvis/) em vez do seu próprio servidor web na porta 8099; usa o início de sessão e as permissões de utilizador do web. Os dispositivos registam-se de novo – as personalizações anteriores podem ser transferidas em Mais → Personalizações. Os cartões de outros adaptadores recebem o socket do web e, com ele, as permissões do utilizador com sessão iniciada",
+                "nl": "Breaking: SmartVis draait nu in de web-adapter (http://<ioBroker>:<web-poort>/smartvis/) in plaats van een eigen webserver op poort 8099; aanmelding en gebruikersrechten komen van web. Apparaten melden zich opnieuw aan – eerdere aanpassingen overnemen onder Meer → Aanpassingen. Kaarten van andere adapters krijgen de socket van web en daarmee de rechten van de aangemelde gebruiker",
+                "fr": "Breaking : SmartVis fonctionne désormais dans l'adaptateur web (http://<ioBroker>:<port web>/smartvis/) au lieu de son propre serveur web sur le port 8099 ; la connexion et les droits des utilisateurs viennent de web. Les appareils s'enregistrent à nouveau – reprendre les personnalisations précédentes sous Plus → Personnalisations. Les cartes d'autres adaptateurs reçoivent le socket de web et donc les droits de l'utilisateur connecté",
+                "it": "Breaking: SmartVis ora funziona nell'adattatore web (http://<ioBroker>:<porta web>/smartvis/) invece che con un proprio server web sulla porta 8099; accesso e permessi degli utenti provengono da web. I dispositivi si registrano di nuovo – le personalizzazioni precedenti si possono riprendere in Altro → Personalizzazioni. Le schede di altri adattatori ricevono il socket di web e con esso i permessi dell'utente connesso",
+                "es": "Breaking: SmartVis ahora funciona en el adaptador web (http://<ioBroker>:<puerto web>/smartvis/) en lugar de su propio servidor web en el puerto 8099; el inicio de sesión y los permisos de usuario vienen de web. Los dispositivos se registran de nuevo – las personalizaciones anteriores se pueden recuperar en Más → Personalizaciones. Las tarjetas de otros adaptadores reciben el socket de web y con él los permisos del usuario conectado",
+                "pl": "Breaking: SmartVis działa teraz w adapterze web (http://<ioBroker>:<port web>/smartvis/) zamiast własnego serwera WWW na porcie 8099; logowanie i uprawnienia użytkowników pochodzą z web. Urządzenia rejestrują się ponownie – wcześniejsze dostosowania można przejąć w Więcej → Dostosowania. Karty z innych adapterów otrzymują socket web, a wraz z nim uprawnienia zalogowanego użytkownika",
+                "uk": "Breaking: SmartVis тепер працює в адаптері web (http://<ioBroker>:<порт web>/smartvis/) замість власного веб-сервера на порту 8099; вхід і права користувачів беруться з web. Пристрої реєструються заново – попередні налаштування можна перенести в «Ще → Налаштування». Картки інших адаптерів отримують сокет web, а разом із ним права користувача, що увійшов",
+                "zh-cn": "Breaking：SmartVis 现在运行在 web 适配器中（http://<ioBroker>:<web 端口>/smartvis/），不再使用端口 8099 上的自有 Web 服务器；登录和用户权限由 web 提供。终端设备会重新注册——可在“更多 → 自定义”中接管以前的自定义设置。来自其他适配器的卡片使用 web 的 socket，因此具有已登录用户的权限"
+            },
             "0.19.2": {
                 "en": "Water, smoke and CO detectors show Alarm/OK, motion sensors Motion; rediscovery runs at the latest 5 minutes after the first object change (thanks to GermanBluefox)",
                 "de": "Wasser-, Rauch- und CO-Melder zeigen Alarm/in Ordnung, Bewegungsmelder Bewegung; Neu-Erkennung spätestens 5 Minuten nach der ersten Objektänderung (danke an GermanBluefox)",
@@ -80,19 +93,6 @@
                 "pl": "Transmisja na żywo eufy-next: odtwarzacz otwiera się dopiero, gdy strumień naprawdę działa; jeśli się nie uruchomi, zamiast „Error” pojawia się zrozumiały komunikat z przyciskiem ponowienia; brakujący odstęp w widoku klimatyzatora",
                 "uk": "Пряма трансляція eufy-next: плеєр відкривається лише тоді, коли потік справді працює; якщо він не запускається, замість «Error» показується зрозуміла підказка з кнопкою повтору; відсутній відступ у вікні кондиціонера",
                 "zh-cn": "eufy-next 直播：仅在视频流真正运行后才打开播放器；如果未能启动，将显示清晰的提示和重试按钮，而不是“Error”；修复空调视图中缺少的间距"
-            },
-            "0.18.0": {
-                "en": "Support for the philips-hue adapter: lights, rooms, zones, scenes, smart scenes and motion sensors",
-                "de": "Unterstützung für den Adapter philips-hue: Lampen, Räume, Zonen, Szenen, Smart Scenes und Bewegungsmelder",
-                "ru": "Поддержка адаптера philips-hue: лампы, комнаты, зоны, сцены, умные сцены и датчики движения",
-                "pt": "Suporte para o adaptador philips-hue: luzes, divisões, zonas, cenas, cenas inteligentes e sensores de movimento",
-                "nl": "Ondersteuning voor de adapter philips-hue: lampen, ruimtes, zones, scènes, smart scenes en bewegingsmelders",
-                "fr": "Prise en charge de l'adaptateur philips-hue : lampes, pièces, zones, scènes, scènes intelligentes et détecteurs de mouvement",
-                "it": "Supporto per l'adattatore philips-hue: luci, stanze, zone, scene, scene intelligenti e sensori di movimento",
-                "es": "Compatibilidad con el adaptador philips-hue: luces, habitaciones, zonas, escenas, escenas inteligentes y sensores de movimiento",
-                "pl": "Obsługa adaptera philips-hue: lampy, pomieszczenia, strefy, sceny, inteligentne sceny i czujniki ruchu",
-                "uk": "Підтримка адаптера philips-hue: лампи, кімнати, зони, сцени, розумні сцени та датчики руху",
-                "zh-cn": "支持 philips-hue 适配器：灯具、房间、区域、场景、智能场景和运动传感器"
             }
         },
         "titleLang": {
@@ -143,6 +143,7 @@
         "loglevel": "info",
         "tier": 3,
         "mode": "daemon",
+        "messagebox": true,
         "type": "visualization",
         "compact": true,
         "connectionType": "local",
@@ -152,10 +153,19 @@
         },
         "localLinks": {
             "_default": {
-                "link": "http://%ip%:%port%/",
+                "link": "%web_protocol%://%web_bind%:%web_port%/smartvis/",
                 "color": "#2563eb"
             }
         },
+        "welcomeScreen": [
+            {
+                "link": "smartvis/index.html",
+                "name": "SmartVis",
+                "img": "smartvis/icon.svg",
+                "color": "#2563eb",
+                "order": 3
+            }
+        ],
         "dependencies": [
             {
                 "js-controller": ">=6.0.11"
@@ -164,13 +174,14 @@
         "globalDependencies": [
             {
                 "admin": ">=7.6.20"
+            },
+            {
+                "web": ">=7.0.3"
             }
         ],
         "nogit": true
     },
     "native": {
-        "port": 8099,
-        "bind": "0.0.0.0",
         "language": "",
         "ignoreAdapters": "system,admin,discovery,backitup,history,influxdb,sql,web,vis,vis-2,material,iot",
         "rediscoverDelay": 10,

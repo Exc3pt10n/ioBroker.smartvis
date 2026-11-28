@@ -5,21 +5,17 @@ import {
     toSettings,
     toWebComponentTheme,
     type WebComponentManifest,
-    type WebComponentObjectChangeHandler,
     type WebComponentSettings,
-    type WebComponentSocket,
     type WebComponentTheme,
 } from '@iobroker/web-components';
 import { getLanguage, t } from '../../src/shared/i18n';
-import type { SvRawState, SvText, SvWcRequest, SvWebComponent, SvWidget } from '../../src/shared/protocol';
-import { connection } from './connection';
+import type { SvText, SvWebComponent, SvWidget } from '../../src/shared/protocol';
+import { connection, type HostSocket } from './connection';
 
 /**
- * Web-Components anderer Adapter (@iobroker/web-components): Manifest und Modul laden, Socket-Nachbildung über die
- * WebSocket-Verbindung von SmartVis (der Server prüft jede Anfrage gegen die Freigaben der Karte), Farbschema.
+ * Web-Components anderer Adapter (@iobroker/web-components): Manifest und Modul laden (von web unter
+ * /adapter/<Adapter>/), der Socket von web für die Karten, Farbschema.
  */
-
-type StateHandler = (id: string, state: SvRawState | null | undefined) => void;
 
 /** Text eines Manifests in der Sprache der Oberfläche */
 export function text(value: SvText | undefined | null): string {
@@ -108,173 +104,62 @@ export function currentTheme(): WebComponentTheme {
     });
 }
 
-const asList = (id: string | string[]): string[] => (Array.isArray(id) ? id : [id]);
+/** Socket der Karten: der von web (socket-client), mit den Rechten des angemeldeten Benutzers; in der Demo ein Ersatz */
+export function componentSocket(): HostSocket | undefined {
+    return connection.socket;
+}
+
+/** Arten von Objekten, die die Auswahl "objectId" in den Einstellungen einer Karte durchsucht */
+const FIND_TYPES = new Set(['state', 'channel', 'device', 'folder', 'chart', 'meta', 'config', 'script']);
+const MAX_FIND_RESULTS = 50;
+const views = new Map<string, { at: number; objects: Record<string, ioBroker.Object> }>();
+
+/** Name eines Objekts als Text in der Sprache der Oberfläche */
+function objectName(obj: ioBroker.Object): string {
+    return getText(obj.common?.name ?? '', getLanguage()) || '';
+}
 
 /**
- * Socket einer Karte (WebComponentSocket). Jede Anfrage trägt die Kennung der Karte; der Server erlaubt nur ihre
- * Datenpunkte. Abos werden nach einem Verbindungsabbruch neu angemeldet.
+ * Objekte für die Auswahl "objectId" in den Einstellungen einer Karte suchen (Kennung oder Name enthält den
+ * Suchtext); über den Socket von web, also nur, was der angemeldete Benutzer sehen darf. Eine Liste je Art und
+ * Wurzel bleibt eine Minute gespeichert.
  */
-export class WidgetSocket implements WebComponentSocket {
-    readonly systemLang = getLanguage() as ioBroker.Languages;
-    private readonly states = new Map<string, Set<StateHandler>>();
-    private readonly objects = new Map<string, Set<WebComponentObjectChangeHandler>>();
-    private readonly off: () => void;
-
-    constructor(private readonly widget: string) {
-        this.off = connection.onWc({
-            state: (id, state) => this.states.get(id)?.forEach(cb => cb(id, state)),
-            object: (id, obj) => this.objects.get(id)?.forEach(cb => cb(id, obj as ioBroker.Object | null | undefined)),
-            reconnect: () => this.resubscribe(),
-        });
+export async function findObjects(
+    types: string[] | undefined,
+    root: string | undefined,
+    query: string,
+): Promise<{ id: string; name: string }[]> {
+    const socket = componentSocket();
+    if (!socket) {
+        throw new Error(t('No connection'));
     }
-
-    dispose(): void {
-        this.off();
-        const states = [...this.states.keys()];
-        const objects = [...this.objects.keys()];
-        this.states.clear();
-        this.objects.clear();
-        if (states.length) {
-            this.request({ op: 'unsubscribeState', ids: states }).catch(() => undefined);
+    const prefix = root || '';
+    const text = query.trim().toLowerCase().slice(0, 100);
+    const result: { id: string; name: string }[] = [];
+    for (const type of (types?.length ? types : ['state']).filter(type => FIND_TYPES.has(type))) {
+        const key = `${type}|${prefix}`;
+        let cached = views.get(key);
+        if (!cached || Date.now() - cached.at > 60_000) {
+            const objects = (await socket.getObjectViewSystem(
+                type as ioBroker.ObjectType,
+                prefix,
+                `${prefix}香`,
+            )) as unknown as Record<string, ioBroker.Object>;
+            cached = { at: Date.now(), objects };
+            views.set(key, cached);
         }
-        if (objects.length) {
-            this.request({ op: 'unsubscribeObject', ids: objects }).catch(() => undefined);
-        }
-    }
-
-    async subscribeState(id: string | string[], cb: ioBroker.StateChangeHandler): Promise<void> {
-        const ids = asList(id);
-        const added = ids.filter(i => !this.states.has(i));
-        for (const i of ids) {
-            const set = this.states.get(i) ?? new Set<StateHandler>();
-            set.add(cb as unknown as StateHandler);
-            this.states.set(i, set);
-        }
-        if (added.length) {
-            await this.request({ op: 'subscribeState', ids: added });
-        }
-        // Wie @iobroker/socket-client: gleich mit dem aktuellen Wert melden
-        await Promise.all(
-            ids.map(async i => {
-                const state = await this.getState(i).catch(() => null);
-                (cb as unknown as StateHandler)(i, state);
-            }),
-        );
-    }
-
-    unsubscribeState(id: string | string[], cb?: ioBroker.StateChangeHandler): void {
-        const removed = removeHandlers(this.states, asList(id), cb as unknown as StateHandler | undefined);
-        if (removed.length) {
-            this.request({ op: 'unsubscribeState', ids: removed }).catch(() => undefined);
+        for (const [id, obj] of Object.entries(cached.objects)) {
+            if (prefix && id !== prefix && !id.startsWith(`${prefix}.`)) {
+                continue;
+            }
+            const name = objectName(obj);
+            if (!text || id.toLowerCase().includes(text) || name.toLowerCase().includes(text)) {
+                result.push({ id, name });
+                if (result.length >= MAX_FIND_RESULTS) {
+                    return result;
+                }
+            }
         }
     }
-
-    async getState(id: string): Promise<ioBroker.State | null | undefined> {
-        return (await this.request({ op: 'getState', id })) as ioBroker.State | null;
-    }
-
-    async setState(id: string, val: ioBroker.StateValue | ioBroker.SettableState, ack?: boolean): Promise<void> {
-        const state = val && typeof val === 'object' ? val : { val, ack };
-        await this.request({
-            op: 'setState',
-            id,
-            val: state.val ?? null,
-            ack: (state.ack ?? ack) === true,
-        });
-    }
-
-    async getObject(id: string): Promise<ioBroker.Object | null | undefined> {
-        return (await this.request({ op: 'getObject', id })) as ioBroker.Object | null;
-    }
-
-    async subscribeObject(id: string | string[], cb: WebComponentObjectChangeHandler): Promise<void> {
-        const ids = asList(id);
-        const added = ids.filter(i => !this.objects.has(i));
-        for (const i of ids) {
-            const set = this.objects.get(i) ?? new Set<WebComponentObjectChangeHandler>();
-            set.add(cb);
-            this.objects.set(i, set);
-        }
-        if (added.length) {
-            await this.request({ op: 'subscribeObject', ids: added });
-        }
-    }
-
-    async unsubscribeObject(id: string | string[], cb?: WebComponentObjectChangeHandler): Promise<void> {
-        const removed = removeHandlers(this.objects, asList(id), cb);
-        if (removed.length) {
-            await this.request({ op: 'unsubscribeObject', ids: removed });
-        }
-    }
-
-    async getHistory(id: string, options: ioBroker.GetHistoryOptions): Promise<ioBroker.GetHistoryResult> {
-        return (await this.request({
-            op: 'getHistory',
-            id,
-            options: options as unknown as Record<string, unknown>,
-        })) as ioBroker.GetHistoryResult;
-    }
-
-    async getObjectViewSystem<T extends ioBroker.ObjectType>(
-        type: T,
-        start?: string,
-        end?: string,
-    ): Promise<Record<string, ioBroker.AnyObject & { type: T }>> {
-        return (await this.request({ op: 'getObjectView', type, start, end })) as Record<
-            string,
-            ioBroker.AnyObject & { type: T }
-        >;
-    }
-
-    async sendTo<T = unknown>(instance: string, command: string, data?: unknown): Promise<T> {
-        return (await this.request({ op: 'sendTo', instance, command, data })) as T;
-    }
-
-    private request(req: DistributiveOmit<WidgetRequest, 'widget'>): Promise<unknown> {
-        return connection.wc({ ...req, widget: this.widget });
-    }
-
-    /** Nach neuer Verbindung: Abos erneut anmelden und aktuelle Werte melden */
-    private resubscribe(): void {
-        const states = [...this.states.keys()];
-        const objects = [...this.objects.keys()];
-        if (states.length) {
-            this.request({ op: 'subscribeState', ids: states })
-                .then(() =>
-                    Promise.all(
-                        states.map(async id => {
-                            const state = (await this.getState(id).catch(() => null)) as SvRawState | null;
-                            this.states.get(id)?.forEach(cb => cb(id, state));
-                        }),
-                    ),
-                )
-                .catch(() => undefined);
-        }
-        if (objects.length) {
-            this.request({ op: 'subscribeObject', ids: objects }).catch(() => undefined);
-        }
-    }
+    return result;
 }
-
-function removeHandlers<H>(map: Map<string, Set<H>>, ids: string[], cb: H | undefined): string[] {
-    const removed: string[] = [];
-    for (const i of ids) {
-        const set = map.get(i);
-        if (!set) {
-            continue;
-        }
-        if (cb) {
-            set.delete(cb);
-        } else {
-            set.clear();
-        }
-        if (!set.size) {
-            map.delete(i);
-            removed.push(i);
-        }
-    }
-    return removed;
-}
-
-type WidgetRequest = Extract<SvWcRequest, { widget: string }>;
-type DistributiveOmit<T, K extends keyof never> = T extends unknown ? Omit<T, K> : never;

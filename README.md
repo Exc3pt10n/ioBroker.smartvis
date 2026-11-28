@@ -31,29 +31,29 @@ SmartVis detects devices and rooms automatically and shows them as an installabl
 - **Further device adapters** with corrected roles and readable names: `shelly`, `sonoff` (Tasmota), `tuya`, `fritzdect`, `zigbee`, `zigbee2mqtt`, `deconz`, `alexa2`, `hue`, `hue-v2`, `philips-hue` (lights, rooms, zones, scenes, smart scenes and motion sensors)
 - **Edit mode** (✎): rename, move to another or a new room, hide, mark as favourite, arrange tiles, rooms and sections by drag & drop; customisations **per end device** (phone and tablet can look different), stored in the ioBroker file storage (`smartvis.0/overrides.json`, part of backups); can be disabled in the instance settings
 - **Cards from other adapters** (optional, off by default): charts, maps, calendars and more as [web components](https://github.com/ioBroker/web-components) of other adapters (e.g. `echarts`, `openweathermap`, `dwd`, `fullcalendar`) on the home page – added, configured and sized (width and height) in edit mode
-- Own web server with WebSocket API; the app only receives detected states and may only write to released states (cards from other adapters: see below)
+- Runs in the ioBroker **web adapter** (`/smartvis/`): login, HTTPS and user rights come from the web instance; the app only receives detected states and may only write to released states
 - Responsive: bottom navigation on phones, sidebar from tablet size, light/dark mode automatically
 
 ## Installation
 
-Install SmartVis like any other adapter from the ioBroker Admin interface (*Adapters*), then create an instance and open `http://<iobroker>:8099`. On the phone, use "Add to home screen" to install the app.
+Install SmartVis like any other adapter from the ioBroker Admin interface (*Adapters*) and create an instance. SmartVis has no web server of its own: it runs in the **web adapter**, so a web instance is needed (with its integrated socket, the default, or a `ws`/`socketio` instance – not "none"). Open `http://<iobroker>:<web port>/smartvis/` (web's default port is `8082`, e.g. `http://192.168.1.10:8082/smartvis/`); the tile on the start page of web and the link in the instance list lead there as well. On the phone, use "Add to home screen" to install the app.
 
-Requirements: js-controller ≥ 6.0.11, Admin ≥ 7.6.20, Node.js ≥ 22.
+With more than one SmartVis instance, choose it with `?instance=`: `/smartvis/?instance=1` opens `smartvis.1` (without the parameter: `smartvis.0`).
 
-There is **no login** yet: use SmartVis only in your home network or via VPN. Edit mode can be disabled in the instance settings.
+Requirements: js-controller ≥ 6.0.11, Admin ≥ 7.6.20, web ≥ 7.0.3, Node.js ≥ 22.
+
+**Login and rights** are those of the web instance: enable authentication (and HTTPS) there if SmartVis is reachable from outside the home network. The user needs the right to send messages to instances (`sendto`). With web ≥ 9.1.13 and js-controller ≥ 7.2.5, switching uses the rights of the logged-in user; with older versions SmartVis writes with its own rights. Without login in web, anyone in the network can use SmartVis – use it only in your home network or via VPN. Edit mode can be disabled in the instance settings.
 
 ### Cards from other adapters (web components)
 
 Adapters can bring their own cards as web components (listed in `common.webComponents` of their `io-package.json`). After enabling *Allow web components of other adapters* in the instance settings, choose *Edit* → *+ Add card from another adapter* on the home page, pick a component and fill in its settings.
 
-The code of such a card comes from the other adapter and runs in the app. SmartVis only lets a card access what belongs to it: the states chosen in its settings and everything below the instances of its own adapter (read and write), states named in objects it was allowed to read (read only, e.g. the states of an echarts preset), instance objects without their configuration, and messages to its own adapter. As there is no login yet, anyone who can open SmartVis can use these cards – keep the option off if you do not need it.
+The code of such a card comes from the other adapter and runs in the app. It gets the socket of web and with it the rights of the logged-in web user – SmartVis does not check its requests. Keep the option off if you do not need it, and enable authentication in web if others can open SmartVis.
 
 ## Configuration
 
 | Setting | Default | Description |
 |---|---|---|
-| IP address | `0.0.0.0` | Network interface of the web server |
-| Port | `8099` | Open `http://<iobroker>:8099` |
 | Language | system language | User interface and generated device names (German or English; also used for multilingual object names) |
 | Rediscovery after object change | `10` s | Delay after object changes; at the latest 5 minutes after the first change, even if objects keep changing |
 | Ignored adapters | `system,admin,…,iot` | Skipped during discovery |
@@ -70,6 +70,15 @@ See [DEVELOPMENT.md](DEVELOPMENT.md).
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+
+### 0.20.0 (2026-11-28)
+
+- (Exc3pt10n) **Breaking:** SmartVis now runs in the ioBroker web adapter at `http://<iobroker>:<web port>/smartvis/` instead of its own web server on port 8099; the settings "IP address" and "Port" are gone. Login, HTTPS and user rights come from the web instance, the app connects through the socket of web (requires web ≥ 7.0.3). Bookmarks and apps on the home screen must be created again with the new address
+- (Exc3pt10n) **Breaking:** end devices register anew with the new address (the browser stores the device ID per address); take over previous customisations under *More → Customizations → Copy from*
+- (Exc3pt10n) With web ≥ 9.1.13 and js-controller ≥ 7.2.5, switching is done with the rights of the logged-in web user
+- (Exc3pt10n) Cards from other adapters get the socket of web and with it the rights of the logged-in web user; their files come from web (`/adapter/<name>/`, `/lib/esm/`)
+- (Exc3pt10n) Camera pictures are loaded directly from the file storage via web; several SmartVis instances can be opened with `/smartvis/?instance=N`
+- (Exc3pt10n) SmartVis appears as a tile on the start page of web
 
 ### 0.19.2 (2026-11-29)
 

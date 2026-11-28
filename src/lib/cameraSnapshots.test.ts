@@ -49,14 +49,12 @@ describe('cameraSnapshots', () => {
         return { snaps, files, changes: () => changes };
     }
 
-    it('stores a frame and serves only that file', async () => {
+    it('stores a frame in the file storage', async () => {
         const { snaps, files, changes } = setup({ data: Buffer.alloc(5000, 1), type: 'image/jpeg' });
         expect(await snaps.capture(camera.id, 'http://x/api/frame.jpeg?src=a')).to.equal(true);
         const snap = snaps.snapshot(camera.id)!;
         expect(snap.url).to.equal('/files/smartvis.0/snapshots/T8142N0000000011.jpg');
         expect(files.has('snapshots/T8142N0000000011.jpg')).to.equal(true);
-        expect(snaps.hasPicture(snap.url)).to.equal(true);
-        expect(snaps.hasPicture('/files/smartvis.0/overrides.json')).to.equal(false);
         expect(changes()).to.equal(1);
         // Nach einem Neustart aus dem Index
         const again = setup(null);
