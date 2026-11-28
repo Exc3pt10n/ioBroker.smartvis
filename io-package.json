@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "smartvis",
-        "version": "0.18.3",
+        "version": "0.19.0",
         "news": {
+            "0.19.0": {
+                "en": "Cards from other adapters: web components (e.g. echarts charts, weather, calendars) on the home page, off by default; each card only accesses the states chosen in its settings",
+                "de": "Karten aus anderen Adaptern: Web-Components (z. B. echarts-Diagramme, Wetter, Kalender) auf der Startseite, standardmäßig aus; jede Karte greift nur auf die in ihren Einstellungen gewählten Datenpunkte zu",
+                "ru": "Карточки других адаптеров: веб-компоненты (например, графики echarts, погода, календари) на главной странице, по умолчанию выключены; каждая карточка получает доступ только к выбранным в её настройках состояниям",
+                "pt": "Cartões de outros adaptadores: componentes web (p. ex. gráficos echarts, meteorologia, calendários) na página inicial, desativados por defeito; cada cartão só acede aos estados escolhidos nas suas definições",
+                "nl": "Kaarten van andere adapters: webcomponenten (bijv. echarts-grafieken, weer, agenda's) op de startpagina, standaard uit; elke kaart heeft alleen toegang tot de in zijn instellingen gekozen states",
+                "fr": "Cartes d'autres adaptateurs : composants web (p. ex. graphiques echarts, météo, calendriers) sur la page d'accueil, désactivés par défaut ; chaque carte n'accède qu'aux états choisis dans ses paramètres",
+                "it": "Schede di altri adattatori: componenti web (ad es. grafici echarts, meteo, calendari) nella pagina iniziale, disattivati per impostazione predefinita; ogni scheda accede solo agli stati scelti nelle sue impostazioni",
+                "es": "Tarjetas de otros adaptadores: componentes web (p. ej. gráficos de echarts, tiempo, calendarios) en la página de inicio, desactivados por defecto; cada tarjeta solo accede a los estados elegidos en su configuración",
+                "pl": "Karty z innych adapterów: komponenty webowe (np. wykresy echarts, pogoda, kalendarze) na stronie głównej, domyślnie wyłączone; każda karta ma dostęp tylko do stanów wybranych w jej ustawieniach",
+                "uk": "Картки інших адаптерів: вебкомпоненти (наприклад, графіки echarts, погода, календарі) на головній сторінці, типово вимкнені; кожна картка має доступ лише до станів, вибраних у її налаштуваннях",
+                "zh-cn": "来自其他适配器的卡片：主页上的 Web 组件（例如 echarts 图表、天气、日历），默认关闭；每张卡片只能访问其设置中选择的状态"
+            },
             "0.18.3": {
                 "en": "eufy-next livestream stayed black: SmartVis did not subscribe to livestream.active, so the player never opened",
                 "de": "eufy-next-Livestream blieb schwarz: SmartVis hat livestream.active nicht abonniert, deshalb öffnete der Player nie",
@@ -80,19 +93,6 @@
                 "pl": "Interfejs w języku angielskim i niemieckim (zgodnie z językiem systemu ioBroker, do zmiany w instancji); komunikaty dziennika i nazwy obiektów po angielsku; WebSocket przyjmuje tylko połączenia z samego SmartVis; dokumentacja dla programistów w DEVELOPMENT.md",
                 "uk": "Інтерфейс англійською та німецькою (відповідає мові системи ioBroker, змінюється в екземплярі); повідомлення журналу та назви об'єктів англійською; WebSocket приймає лише з'єднання від самого SmartVis; документація для розробників у DEVELOPMENT.md",
                 "zh-cn": "界面支持英语和德语（跟随 ioBroker 系统语言，可在实例设置中更改）；日志消息和对象名称为英语；WebSocket 仅接受来自 SmartVis 本身的连接；开发者文档见 DEVELOPMENT.md"
-            },
-            "0.16.1": {
-                "en": "Release notes only list versions available on npm; versions are now tagged by a separate workflow run as required by the ioBroker repository",
-                "de": "Versionshinweise nur noch für Versionen, die es auf npm gibt; Versions-Tags lösen jetzt einen eigenen Prüflauf aus, wie vom ioBroker-Repository verlangt",
-                "ru": "Примечания к выпуску только для версий, доступных в npm; теги версий теперь запускают отдельную проверку, как требует репозиторий ioBroker",
-                "pt": "Notas de versão apenas para versões disponíveis no npm; as etiquetas de versão iniciam agora uma execução de verificação própria, como exige o repositório ioBroker",
-                "nl": "Release-opmerkingen alleen nog voor versies die op npm staan; versietags starten nu een eigen controlerun, zoals de ioBroker-repository vereist",
-                "fr": "Notes de version uniquement pour les versions disponibles sur npm ; les tags de version déclenchent désormais leur propre exécution de vérification, comme l'exige le dépôt ioBroker",
-                "it": "Note di rilascio solo per le versioni disponibili su npm; i tag di versione avviano ora un proprio controllo, come richiesto dal repository ioBroker",
-                "es": "Notas de versión solo para versiones disponibles en npm; las etiquetas de versión inician ahora su propia ejecución de comprobación, como exige el repositorio de ioBroker",
-                "pl": "Informacje o wydaniu tylko dla wersji dostępnych w npm; tagi wersji uruchamiają teraz własny przebieg sprawdzający, zgodnie z wymaganiami repozytorium ioBroker",
-                "uk": "Примітки до випуску лише для версій, доступних у npm; теги версій тепер запускають окрему перевірку, як вимагає репозиторій ioBroker",
-                "zh-cn": "版本说明仅列出 npm 上已有的版本；版本标签现在会按 ioBroker 仓库要求触发单独的检查运行"
             }
         },
         "titleLang": {
@@ -174,7 +174,8 @@
         "language": "",
         "ignoreAdapters": "system,admin,discovery,backitup,history,influxdb,sql,web,vis,vis-2,material,iot",
         "rediscoverDelay": 10,
-        "allowEdit": true
+        "allowEdit": true,
+        "webComponents": false
     },
     "objects": [],
     "instanceObjects": [

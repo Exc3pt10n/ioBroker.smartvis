@@ -4,7 +4,7 @@ export default [
     ...config,
     ...reactConfig.map(c => ({ ...c, files: ['src-www/**/*.{ts,tsx}'] })),
     {
-        ignores: ['build/', 'www/', 'node_modules/', 'test/', 'src-www/public/', '*.config.mjs', 'vite.config.ts'],
+        ignores: ['build/', 'www/', 'node_modules/', 'test/', 'src-www/public/', 'scripts/demo-components/', '*.config.mjs', 'vite.config.ts'],
     },
     {
         languageOptions: {

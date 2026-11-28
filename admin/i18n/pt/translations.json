@@ -13,5 +13,7 @@
     "User interface and generated device names": "Interface e nomes de dispositivos gerados",
     "System language": "Idioma do sistema",
     "Deutsch": "Deutsch",
-    "English": "English"
+    "English": "English",
+    "Allow web components of other adapters": "Permitir componentes web de outros adaptadores",
+    "Cards with charts, maps, calendars and more from other adapters (e.g. echarts). Their code runs in the app and can read and switch the states chosen in a card and everything of its own adapter. As long as there is no login, anyone on the network can use them.": "Cartões com gráficos, mapas, calendários e mais de outros adaptadores (p. ex. echarts). O seu código é executado na aplicação e pode ler e comutar os estados escolhidos num cartão e tudo do próprio adaptador. Enquanto não houver login, qualquer pessoa na rede pode usá-los."
 }

@@ -17,6 +17,8 @@ import {
 import { applyEdit, applyOverrides } from './lib/overrides';
 import { SmartVisServer } from './lib/server';
 import { rediscoverDelayMs } from './lib/timers';
+import { WebComponentGateway } from './lib/webComponentGateway';
+import { componentFiles, parseManifest, type WcCatalogEntry } from './lib/webComponents';
 import { type SvLanguage, setLanguage, t, toLanguage } from './shared/i18n';
 import type {
     SvClientAction,
@@ -47,6 +49,8 @@ class SmartVis extends utils.Adapter {
     private rediscoverTimer?: ioBroker.Timeout;
     /** Sprache der Oberfläche und der erzeugten Namen */
     private uiLanguage: SvLanguage = 'en';
+    /** Web-Components anderer Adapter (nur wenn in der Instanz erlaubt) */
+    private gateway?: WebComponentGateway;
 
     public constructor(options: Partial<utils.AdapterOptions> = {}) {
         super({ ...options, name: 'smartvis' });
@@ -80,6 +84,9 @@ class SmartVis extends utils.Adapter {
             this,
         );
         await this.snapshots.load();
+        if (this.config.webComponents === true) {
+            this.gateway = this.createGateway();
+        }
         await this.runDiscovery();
 
         this.server = new SmartVisServer(
@@ -98,6 +105,13 @@ class SmartVis extends utils.Adapter {
                 edit: (clientId, edit) => this.queue(() => this.applyAndSave(clientId, edit)),
                 history: (id, range) => this.readHistory(id, range),
                 file: path => this.readCameraFile(path),
+                ...(this.gateway && {
+                    webComponents: {
+                        gateway: this.gateway,
+                        adapterFile: (adapter, path) => this.readAdapterFile(adapter, path),
+                        esmFile: name => esmFile(name),
+                    },
+                }),
                 diagnose: () => {
                     if (!this.discovery) {
                         throw new Error(t('Discovery is still running'));
@@ -154,6 +168,9 @@ class SmartVis extends utils.Adapter {
 
         this.snapshots?.setCameras(this.discovery.model.cameras ?? []);
         await this.syncSubscriptions(this.discovery.stateIds);
+        if (this.gateway) {
+            await this.loadWebComponents();
+        }
 
         const { devices, rooms } = this.discovery.model;
         const withoutRoom = devices.filter(d => !d.roomId).length;
@@ -192,7 +209,91 @@ class SmartVis extends utils.Adapter {
             ...(cameras && { cameras }),
             language: this.uiLanguage,
             client: clientInfo(this.store, clientId),
+            ...(this.gateway && { webComponents: this.gateway.components() }),
         };
+    }
+
+    /** Socket-Nachbildung für Web-Components: Zugriff auf ioBroker, geprüft je Karte im Gateway */
+    private createGateway(): WebComponentGateway {
+        return new WebComponentGateway(
+            {
+                getState: id => this.getForeignStateAsync(id),
+                setState: async (id, val, ack) => {
+                    await this.setForeignStateAsync(id, val, ack);
+                },
+                getObject: id => this.getForeignObjectAsync(id),
+                objectView: async (type, start, end) => {
+                    const view = await this.getObjectViewAsync('system', type as 'state', {
+                        startkey: start,
+                        endkey: end,
+                    });
+                    const result: Record<string, ioBroker.Object> = {};
+                    for (const row of view?.rows || []) {
+                        if (row.value) {
+                            result[row.id] = row.value;
+                        }
+                    }
+                    return result;
+                },
+                sendTo: (instance, command, data, timeout) =>
+                    this.sendToAsync(instance, command, data as ioBroker.MessagePayload, { timeout }),
+                subscribeState: async id => {
+                    if (!this.subscribed.has(id)) {
+                        await this.subscribeForeignStatesAsync(id);
+                    }
+                },
+                unsubscribeState: async id => {
+                    if (!this.subscribed.has(id)) {
+                        await this.unsubscribeForeignStatesAsync(id);
+                    }
+                },
+                defaultHistory: async () => {
+                    const config = await this.getForeignObjectAsync('system.config');
+                    const instance = (config?.common as { defaultHistory?: unknown } | undefined)?.defaultHistory;
+                    return typeof instance === 'string' && instance ? instance : undefined;
+                },
+            },
+            {
+                widgets: clientId => overridesFor(this.store, clientId).ui?.widgets || [],
+                canEdit: () => this.config.allowEdit !== false,
+                language: () => this.uiLanguage,
+            },
+        );
+    }
+
+    /** Manifeste der Web-Components aller installierten Adapter (common.webComponents) */
+    private async loadWebComponents(): Promise<void> {
+        let instances: Record<string, ioBroker.Object> = {};
+        try {
+            instances = await this.getForeignObjectsAsync('system.adapter.*', 'instance');
+        } catch (e) {
+            this.log.warn(`Instances could not be read: ${(e as Error).message}`);
+        }
+        const entries: WcCatalogEntry[] = [];
+        for (const { adapter, file } of componentFiles(instances)) {
+            try {
+                const { file: content } = await this.readFileAsync(`${adapter}.admin`, file);
+                const entry = parseManifest(adapter, file, JSON.parse(content.toString()));
+                if (entry) {
+                    entries.push(entry);
+                } else {
+                    this.log.debug(`Web component ${adapter}/${file} has no usable manifest`);
+                }
+            } catch (e) {
+                this.log.debug(`Web component ${adapter}/${file} could not be read: ${(e as Error).message}`);
+            }
+        }
+        this.gateway?.setCatalog(entries);
+        this.log.debug(`Web components: ${entries.map(e => `${e.info.adapter}/${e.info.tag}`).join(', ') || 'none'}`);
+    }
+
+    private async readAdapterFile(adapter: string, path: string): Promise<{ data: Buffer; mimeType?: string } | null> {
+        try {
+            const { file, mimeType } = await this.readFileAsync(`${adapter}.admin`, path);
+            return { data: Buffer.isBuffer(file) ? file : Buffer.from(file), mimeType };
+        } catch {
+            return null;
+        }
     }
 
     private async loadOverrides(): Promise<void> {
@@ -303,13 +404,18 @@ class SmartVis extends utils.Adapter {
         const wanted = new Set(ids);
         for (const id of this.subscribed) {
             if (!wanted.has(id)) {
-                await this.unsubscribeForeignStatesAsync(id);
+                // Von einer Web-Component weiter gebraucht: Abo behalten
+                if (!this.gateway?.wantsState(id)) {
+                    await this.unsubscribeForeignStatesAsync(id);
+                }
                 delete this.states[id];
             }
         }
         const added = ids.filter(id => !this.subscribed.has(id));
         for (const id of added) {
-            await this.subscribeForeignStatesAsync(id);
+            if (!this.gateway?.wantsState(id)) {
+                await this.subscribeForeignStatesAsync(id);
+            }
         }
         this.subscribed = wanted;
 
@@ -404,6 +510,7 @@ class SmartVis extends utils.Adapter {
     }
 
     private onStateChange(id: string, state: ioBroker.State | null | undefined): void {
+        this.gateway?.onState(id, state);
         if (!this.subscribed.has(id)) {
             return;
         }
@@ -413,7 +520,8 @@ class SmartVis extends utils.Adapter {
         this.server?.queueState(id, presentValue(id, value, this.inverted()));
     }
 
-    private onObjectChange(id: string): void {
+    private onObjectChange(id: string, obj: ioBroker.Object | null | undefined): void {
+        this.gateway?.onObject(id, obj);
         // Eigene Objekte und System-Objekte ignorieren – außer Instanz-Konfigurationen (z. B. shuttercontrol)
         const isInstanceConfig = /^system\.adapter\.[^.]+\.\d+$/.test(id);
         if (id.startsWith(`${this.namespace}.`) || (id.startsWith('system.') && !isInstanceConfig)) {
@@ -434,6 +542,15 @@ class SmartVis extends utils.Adapter {
         Promise.resolve(this.server?.stop())
             .catch(() => undefined)
             .finally(() => callback());
+    }
+}
+
+/** Lokaler Pfad des gemeinsamen React-Moduls aus dem Paket `@iobroker/web-components` */
+function esmFile(name: string): string | undefined {
+    try {
+        return require.resolve(`@iobroker/web-components/esm/${name}`);
+    } catch {
+        return undefined;
     }
 }
 

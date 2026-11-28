@@ -17,10 +17,18 @@ import {
 } from '../shared/protocol';
 import { isClientId } from './clientOverrides';
 import type { Timers } from './timers';
+import type { WcSession, WebComponentGateway } from './webComponentGateway';
+import { isSafePath } from './webComponents';
 
 const MIME: Record<string, string> = {
     '.html': 'text/html; charset=utf-8',
     '.js': 'text/javascript; charset=utf-8',
+    '.mjs': 'text/javascript; charset=utf-8',
+    '.map': 'application/json; charset=utf-8',
+    '.gif': 'image/gif',
+    '.webp': 'image/webp',
+    '.woff': 'font/woff',
+    '.ttf': 'font/ttf',
     '.css': 'text/css; charset=utf-8',
     '.json': 'application/json; charset=utf-8',
     '.webmanifest': 'application/manifest+json',
@@ -61,6 +69,14 @@ export interface ServerHandlers {
      * null = nicht freigegeben oder nicht vorhanden
      */
     file?(path: string): Promise<{ data: Buffer; mimeType?: string } | null>;
+    /** Web-Components anderer Adapter; fehlt, wenn sie in der Instanz nicht erlaubt sind */
+    webComponents?: {
+        gateway: WebComponentGateway;
+        /** Datei aus dem Admin-Ordner eines Adapters (null = nicht vorhanden) */
+        adapterFile(adapter: string, path: string): Promise<{ data: Buffer; mimeType?: string } | null>;
+        /** Lokaler Pfad des gemeinsamen React-Moduls (react-18.js / react-19.js) */
+        esmFile(name: string): string | undefined;
+    };
     onClientCountChange?(count: number): void;
     log: ioBroker.Logger;
 }
@@ -76,6 +92,8 @@ export class SmartVisServer {
     private readonly root: string;
     /** Angemeldete Verbindungen → Geräte-Kennung (undefined = ohne Kennung, z. B. ältere App) */
     private readonly sessions = new Map<WebSocket, string | undefined>();
+    /** Socket-Nachbildung der Web-Components je Verbindung */
+    private readonly wcSessions = new Map<WebSocket, WcSession>();
 
     constructor(
         private readonly options: ServerOptions,
@@ -197,6 +215,27 @@ export class SmartVisServer {
                 }
                 return;
             }
+            if (msg.t === 'wc') {
+                try {
+                    const wc = this.handlers.webComponents;
+                    if (!wc) {
+                        throw new Error(t('Web components are not allowed in the instance settings'));
+                    }
+                    let session = this.wcSessions.get(ws);
+                    if (!session) {
+                        session = wc.gateway.createSession(
+                            () => this.sessions.get(ws),
+                            m => send(ws, m),
+                        );
+                        this.wcSessions.set(ws, session);
+                    }
+                    const result = await wc.gateway.handle(session, msg.request);
+                    send(ws, { t: 'wc', reqId: msg.reqId, result: result ?? null });
+                } catch (e) {
+                    send(ws, { t: 'wc', reqId: msg.reqId, error: (e as Error).message });
+                }
+                return;
+            }
             if (msg.t === 'hello') {
                 if (this.sessions.has(ws) || !isClientId(msg.clientId)) {
                     return;
@@ -233,6 +272,13 @@ export class SmartVisServer {
         ws.on('close', () => {
             this.timers.clearTimeout(fallback);
             this.sessions.delete(ws);
+            const wcSession = this.wcSessions.get(ws);
+            if (wcSession) {
+                this.wcSessions.delete(ws);
+                this.handlers.webComponents?.gateway
+                    .closeSession(wcSession)
+                    .catch(e => this.handlers.log.debug(`Web component session: ${(e as Error).message}`));
+            }
             this.handlers.onClientCountChange?.(this.wss!.clients.size);
         });
     }
@@ -261,6 +307,10 @@ export class SmartVisServer {
 
         if (pathname.startsWith('/files/') && this.handlers.file) {
             this.serveFile(pathname, req, res);
+            return;
+        }
+        if (pathname.startsWith('/adapter/') || pathname.startsWith('/lib/esm/')) {
+            this.serveWebComponent(pathname, req, res);
             return;
         }
 
@@ -292,6 +342,54 @@ export class SmartVisServer {
             return;
         }
         createReadStream(file).pipe(res);
+    }
+
+    /**
+     * Web-Components: Dateien aus dem Admin-Ordner der Adapter, die welche mitbringen (/adapter/<name>/…, wie bei
+     * admin und web), und das gemeinsame React-Modul (/lib/esm/react-19.js), das ihre Module importieren
+     */
+    private serveWebComponent(pathname: string, req: IncomingMessage, res: ServerResponse): void {
+        const wc = this.handlers.webComponents;
+        if (!wc) {
+            res.writeHead(404).end();
+            return;
+        }
+        const headers = (type: string): Record<string, string> => ({
+            'Content-Type': type,
+            'Cache-Control': 'no-cache',
+            'X-Content-Type-Options': 'nosniff',
+        });
+        const esm = /^\/lib\/esm\/(react-1[89]\.js)$/.exec(pathname);
+        if (esm) {
+            const file = wc.esmFile(esm[1]);
+            if (!file || !existsSync(file)) {
+                res.writeHead(404).end();
+                return;
+            }
+            res.writeHead(200, headers(MIME['.js']));
+            if (req.method === 'HEAD') {
+                res.end();
+                return;
+            }
+            createReadStream(file).pipe(res);
+            return;
+        }
+        const m = /^\/adapter\/([a-z0-9][a-z0-9_-]*)\/(.+)$/.exec(pathname);
+        if (!m || !isSafePath(m[2]) || !wc.gateway.hasAdapter(m[1])) {
+            res.writeHead(404).end();
+            return;
+        }
+        wc.adapterFile(m[1], m[2]).then(
+            file => {
+                if (!file) {
+                    res.writeHead(404).end();
+                    return;
+                }
+                res.writeHead(200, headers(MIME[extname(m[2])] || file.mimeType || 'application/octet-stream'));
+                res.end(req.method === 'HEAD' ? undefined : file.data);
+            },
+            () => res.writeHead(404).end(),
+        );
     }
 
     /** Freigegebene Datei aus dem ioBroker-Dateispeicher (Kamerabilder); nie zwischenspeichern */

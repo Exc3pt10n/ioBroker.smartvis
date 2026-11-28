@@ -21,6 +21,8 @@ export interface SectionDef {
     weight?: number;
     /** Standardbreite im Raster (grid); im Bearbeiten-Modus änderbar */
     width?: SvCardWidth;
+    /** Zusätzliche Knöpfe im Bearbeiten-Modus (z. B. Einstellungen einer Karte) */
+    actions?: React.ReactNode;
 }
 
 const WIDTH_CHOICES: { width: SvCardWidth; label: string; title: string }[] = [
@@ -317,8 +319,9 @@ function EditableSection({
                 <span className="csec__label">
                     {section.label}
                     {section.note && <span className="csec__note"> · {section.note}</span>}
-                    {hidden && <span className="badge">ausgeblendet</span>}
+                    {hidden && <span className="badge">{t('hidden')}</span>}
                 </span>
+                {section.actions}
                 <button
                     type="button"
                     className="csec__btn"
