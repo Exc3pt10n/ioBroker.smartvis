@@ -130,7 +130,9 @@ export function EnergyFlow({
     const batPower = batOut ? (flow.batteryDischarge ?? 0) : (flow.batteryCharge ?? 0);
 
     const hasCar = flow.car !== undefined;
-    const nodes = Object.values(NODES).filter(n => n.key !== 'car' || hasCar);
+    const nodes = Object.values(NODES)
+        .filter(n => n.key !== 'car' || hasCar)
+        .map(n => (n.key === 'grid' && flow.gridName ? { ...n, label: flow.gridName } : n));
     const values: Record<string, { value: string; sub?: string }> = {
         car: {
             value: `${flow.carEstimated ? '≈ ' : ''}${formatPower(flow.car)}`,

@@ -63,6 +63,11 @@ export interface SvStateRef {
     write: boolean;
     /** Nur Anzeige-Indikator (Batterie, Erreichbarkeit …) */
     indicator?: boolean;
+    /**
+     * Energiefluss aus dem negativen Teil eines vorzeichenbehafteten Werts, z. B. Entladen aus der Batterieleistung
+     * (+ laden, − entladen) – derselbe State wie das Laden, mit umgekehrtem Vorzeichen gelesen
+     */
+    negate?: boolean;
     /** Verlauf vorhanden (sql/history/influxdb) */
     history?: SvHistoryRef;
 }
@@ -165,6 +170,8 @@ export interface SvEnergySystem {
     name: string;
     adapter: string;
     flows: SvEnergyFlows;
+    /** Name des Netz-Knotens, wenn es nicht das öffentliche Netz ist (z. B. Landstrom eines Boots); übersetzt */
+    gridName?: string;
     /** Aufteilung der PV-Leistung auf mehrere Erzeuger (z. B. Q.HOME + zweiter Wechselrichter); Name im Ref */
     pvParts?: SvStateRef[];
     battery?: {

@@ -3,7 +3,10 @@ import type { SvEnergySystem, SvStateRef, SvStateValue, SvWallbox, SvWallboxStat
 
 type States = Record<string, SvStateValue | null>;
 
-/** Leistung in Watt, unabhängig davon, ob der State W oder kW liefert. Negative Werte → 0. */
+/**
+ * Leistung in Watt, unabhängig davon, ob der State W oder kW liefert. Negative Werte → 0; `negate` liest den
+ * negativen Teil eines vorzeichenbehafteten Werts (Entladen aus der Batterieleistung).
+ */
 export function watts(ref: SvStateRef | undefined, states: States): number | undefined {
     if (!ref) {
         return undefined;
@@ -16,7 +19,7 @@ export function watts(ref: SvStateRef | undefined, states: States): number | und
     // Achtung: "mW" (Milliwatt, z. B. Keba) ≠ "MW" (Megawatt) – daher Groß-/Kleinschreibung prüfen
     const rawUnit = (ref.unit || 'W').trim();
     const factor = rawUnit === 'mW' ? 0.001 : rawUnit === 'MW' ? 1_000_000 : unit === 'kw' ? 1000 : 1;
-    return Math.max(0, raw * factor);
+    return Math.max(0, (ref.negate ? -raw : raw) * factor);
 }
 
 export function formatPower(w: number | undefined): string {
@@ -35,6 +38,16 @@ export function num(ref: SvStateRef | undefined, states: States): number | undef
     }
     const v = Number(states[ref.id]?.val);
     return Number.isFinite(v) ? v : undefined;
+}
+
+/** Dauer in Minuten (Restlaufzeit): Sekunden (Victron) und Stunden umgerechnet, sonst Minuten */
+export function minutes(ref: SvStateRef | undefined, states: States): number | undefined {
+    const v = num(ref, states);
+    if (v === undefined || !ref) {
+        return undefined;
+    }
+    const unit = (ref.unit || '').trim().toLowerCase();
+    return unit === 's' || unit === 'sec' ? v / 60 : unit === 'h' ? v * 60 : v;
 }
 
 /** Energie in kWh (Wh/kWh-State) */
@@ -141,6 +154,8 @@ export interface FlowSnapshot {
     soc?: number;
     /** Aufteilung der PV-Leistung (z. B. Q.HOME / weitere Erzeuger) */
     pvParts?: { label: string; w?: number }[];
+    /** Name des Netz-Knotens, wenn es nicht das öffentliche Netz ist (Landstrom) */
+    gridName?: string;
 }
 
 /**
@@ -164,5 +179,6 @@ export function snapshot(system: SvEnergySystem, states: States, wallboxes: SvWa
         batteryDischarge: watts(f.batteryDischarge, states),
         soc: num(system.battery?.soc, states),
         pvParts: system.pvParts?.map(p => ({ label: p.name, w: watts(p, states) })),
+        gridName: system.gridName,
     };
 }

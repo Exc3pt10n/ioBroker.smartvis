@@ -18,11 +18,13 @@ import { kecontactProfile } from './kecontact';
 import { qhomeProfile } from './qhome';
 import { eusecProfile } from './eusec';
 import { eufyNextProfile } from './eufyNext';
+import { victronCerboProfile } from './victronCerbo';
 import { daswetterProfile, dwdProfile, openweathermapProfile, weatherundergroundProfile } from './weatherServices';
 import { instancesOf, type AdapterProfile, type ObjectMap } from './types';
 
 export const PROFILES: AdapterProfile[] = [
     qhomeProfile,
+    victronCerboProfile,
     kecontactProfile,
     hmWeatherProfile,
     shuttercontrolProfile,

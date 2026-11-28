@@ -22,7 +22,7 @@ SmartVis detects devices and rooms automatically and shows them as an installabl
 - **Rooms** with live status (temperature, lights, open windows …) and devices grouped by type; Hue zones
 - **Detail view** per device: light (on/off, brightness, colour temperature, colour with "white | colour", swatches, hue and saturation), blind (position, up/stop/down, shuttercontrol automation), thermostat, air conditioner, media, sensors with their current value, all other values; Hue scenes and smart scenes; undo restores an active Hue scene
 - **History** from `sql`, `history` or `influxdb` for all recorded values (6 h / 24 h / 7 days, min/avg/max, table)
-- **Energy**: energy flow (PV, house, battery, grid, car), daily values and energy counters via adapter profiles – [qhome-ess-hyb-g2](https://github.com/Exc3pt10n/ioBroker.qhome-ess-hyb-g2) (QCells Q.HOME+ ESS HYB-G2), `kecontact` (KEBA wallbox with PV surplus charging), PV forecast from `pvforecast`
+- **Energy**: energy flow (PV, house, battery, grid, car), daily values and energy counters via adapter profiles – [qhome-ess-hyb-g2](https://github.com/Exc3pt10n/ioBroker.qhome-ess-hyb-g2) (QCells Q.HOME+ ESS HYB-G2), `victron-cerbo` (Victron GX devices in DC systems such as boats and vans), `kecontact` (KEBA wallbox with PV surplus charging), PV forecast from `pvforecast`
 - **Climate**: `toshiba-ac` air conditioners; fans from the function "ventilation"
 - **Shading** via [shuttercontrol](https://github.com/simatec/ioBroker.shuttercontrol): all blinds, areas, automation, sun protection, holiday
 - **Weather**: local weather station (HmIP-SWO-*, HM-WDS100, HmIP-SLO light sensors) or `openweathermap`, `weatherunderground`, `daswetter`; official warnings from `dwd`
@@ -87,6 +87,7 @@ See [DEVELOPMENT.md](DEVELOPMENT.md).
 - (Exc3pt10n) `tile.html` shows a single web component for the WebView of native apps (only if the instance allows web components; it accepts messages only from an embedding page of the same origin); the placement of the tiles is a shared algorithm with test vectors (`src/shared/tileGrid.vectors.json`)
 - (Exc3pt10n) Cards from other adapters of 0.19.0 are taken over as favourite tiles on the home page (size from their width and height, in their previous order at the end of the favourites); the components get the socket of web instead of the request gateway of SmartVis, with the rights of the logged-in web user. The instance setting *Allow web components of other adapters* stays and is off by default
 - (Exc3pt10n) *Add tile*: the selection lists the web components by adapter with a search, as in devices
+- (Exc3pt10n) Energy page for Victron GX devices (adapter `victron-cerbo`) in DC systems such as boats and vans: PV, shore power through a DC charger (labelled as such instead of "grid"), battery with state of charge and remaining time, and the consumption on the DC bus; without a recorded state of charge the battery history shows charging and discharging as two curves. Systems with a VE.Bus Multi are not shown yet
 
 ### 0.19.2 (2026-11-29)
 

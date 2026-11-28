@@ -13,7 +13,7 @@ import {
     valueState,
     warnings,
 } from '../device';
-import { formatPower, kwh, num, snapshot, wallboxSnapshot } from '../energy';
+import { formatPower, kwh, minutes, snapshot, wallboxSnapshot } from '../energy';
 import { autoStateInfo } from '../shutters';
 import { DeviceTile, acSummary, mediaSummary } from '../components/DeviceTile';
 import { StatusCard } from '../components/StatusCard';
@@ -385,7 +385,7 @@ export function HomeView({ onNavigate }: { onNavigate: (path: string) => void })
                         </div>
                         <FlowStatus
                             flow={energy}
-                            remainingMin={num(model.energy[0]?.battery?.remaining, states)}
+                            remainingMin={minutes(model.energy[0]?.battery?.remaining, states)}
                         />
                         <EnergyFlow flow={energy} />
                     </section>

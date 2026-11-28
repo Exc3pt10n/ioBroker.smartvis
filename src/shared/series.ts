@@ -57,3 +57,14 @@ export const READ_STEP_MS: Record<string, number> = {
     '24h': 15 * 60_000,
     '7d': 3600_000,
 };
+
+/**
+ * Teil eines vorzeichenbehafteten Verlaufs, wie `watts()` ihn live liest: `negate` den negativen Teil als positive
+ * Werte (Entladen aus der Batterieleistung), sonst mit `split` den positiven Teil (Laden aus demselben State).
+ */
+export function signedPart(points: Point[], negate: boolean, split: boolean): Point[] {
+    if (negate) {
+        return points.map(([ts, v]) => [ts, Math.max(0, -v)]);
+    }
+    return split ? points.map(([ts, v]) => [ts, Math.max(0, v)]) : points;
+}
