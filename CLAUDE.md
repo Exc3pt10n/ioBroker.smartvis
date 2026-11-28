@@ -61,9 +61,10 @@ Der `release-guard` im Workflow prüft die Regeln oben maschinell: Ändert ein P
 
 ## Web-Components anderer Adapter
 
-- Standardmäßig aus (Instanz-Einstellung `webComponents`). Karten bekommen den Socket von web und damit die Rechte
-  des angemeldeten web-Benutzers; SmartVis prüft ihre Anfragen nicht selbst. Ihre Dateien liefert web
-  (`/adapter/<Adapter>/`, `/lib/esm/`), der Adapter liest nur die Manifeste (`src/lib/webComponents.ts`).
+- Standardmäßig aus (Instanz-Einstellung `webComponents`). Kacheln mit Web-Components bekommen den Socket von web
+  und damit die Rechte des angemeldeten web-Benutzers; SmartVis prüft ihre Anfragen nicht selbst.
+- Größen und Anordnung folgen `src/shared/tileGrid.ts` (gemeinsam mit den nativen Apps, Testfälle in
+  `tileGrid.vectors.json`); Änderungen dort immer mit neuen Testfällen.
 - Ausprobieren mit echten Komponenten: `SMARTVIS_WC="echarts=<pfad>/admin" npm run demo` (siehe `DEVELOPMENT.md`).
 
 ## Verteilung über npm

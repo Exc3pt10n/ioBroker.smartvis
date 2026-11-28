@@ -1,4 +1,5 @@
 import react from '@vitejs/plugin-react';
+import { fileURLToPath } from 'node:url';
 import { defineConfig, type ProxyOptions } from 'vite';
 
 /**
@@ -13,6 +14,8 @@ const proxy: Record<string, string | ProxyOptions> = web
     ? {
           '/_socket': web,
           '/lib': web,
+          // Web-Components der Adapter (/adapter/<Adapter>/…)
+          '/adapter': web,
           // Socket von web: reine WebSockets (?sid=…, nicht der HMR-Socket von Vite) oder socket.io
           '^/\\?sid=': { target: web, ws: true },
           '/socket.io': { target: web, ws: true },
@@ -22,10 +25,14 @@ const proxy: Record<string, string | ProxyOptions> = web
     : {
           '/_socket': demo,
           '/files': demo,
+          // Beispielkomponente der Demo und Module für React-Komponenten
+          '/adapter': demo,
+          '/lib/esm': demo,
           '/ws': { target: demo, ws: true },
       };
 
-// Frontend liegt in src-www, Build landet in www/ (wird nach /smartvis/ von web hochgeladen)
+// Frontend liegt in src-www, Build landet in www/ (wird nach /smartvis/ von web hochgeladen).
+// tile.html zeigt eine einzelne Web-Component für die WebView der nativen Apps.
 export default defineConfig({
     root: 'src-www',
     base: './',
@@ -34,6 +41,12 @@ export default defineConfig({
         outDir: '../www',
         emptyOutDir: true,
         target: 'es2020',
+        rollupOptions: {
+            input: {
+                main: fileURLToPath(new URL('./src-www/index.html', import.meta.url)),
+                tile: fileURLToPath(new URL('./src-www/tile.html', import.meta.url)),
+            },
+        },
     },
     server: { proxy },
 });

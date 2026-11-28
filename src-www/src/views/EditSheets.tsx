@@ -8,6 +8,8 @@ import { Sheet } from '../components/Sheet';
 import { SwitchRow } from '../components/Switch';
 import { connection, useConnection } from '../connection';
 import { TYPE_LABELS } from '../device';
+import { SizePicker } from '../components/SizePicker';
+import { deviceTileSizes } from '../tileSizes';
 
 const NEW_ROOM = '__new__';
 const NO_ROOM = '__none__';
@@ -84,7 +86,9 @@ export function EditDeviceSheet({
     const detectedRoom = device.originalRoomId !== undefined ? device.originalRoomId : device.roomId;
     const roomName = (id: string | null | undefined): string =>
         id ? (model.rooms.find(r => r.id === id)?.name ?? id) : t('Without room');
-    const customized = device.originalName || device.originalRoomId !== undefined || device.hidden || device.favorite;
+    const customized =
+        device.originalName || device.originalRoomId !== undefined || device.hidden || device.favorite || device.size;
+    const sizes = deviceTileSizes(device);
 
     return (
         <Sheet
@@ -175,6 +179,17 @@ export function EditDeviceSheet({
                     checked={!!device.favorite}
                     onChange={v => patch({ favorite: v })}
                 />
+                {sizes.length > 1 && (
+                    <div className="field">
+                        <span className="field__label">{t('Tile size')}</span>
+                        <SizePicker
+                            value={device.size && sizes.includes(device.size) ? device.size : '1x1'}
+                            sizes={sizes}
+                            onChange={size => patch({ size })}
+                        />
+                        <span className="field__hint">{t('A wide tile can be operated directly.')}</span>
+                    </div>
+                )}
                 <SwitchRow
                     label={t('Hide')}
                     hint={t('Only visible in edit mode')}

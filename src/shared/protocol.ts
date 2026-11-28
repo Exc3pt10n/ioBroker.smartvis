@@ -91,6 +91,8 @@ export interface SvDevice {
     /** Name/Raum laut Erkennung, falls der Nutzer sie geändert hat */
     originalName?: string;
     originalRoomId?: string | null;
+    /** Größe der Kachel im Raster (ohne Angabe 1x1), siehe tileGrid.ts */
+    size?: SvTileSize;
 }
 
 /** Leistungsflüsse eines Energiesystems (je Richtung ein State, Werte ≥ 0) */
@@ -466,6 +468,43 @@ export interface SvDeviceOverride {
     order?: number;
     /** Position innerhalb der Favoriten */
     favoriteOrder?: number;
+    /** Größe der Kachel, z. B. "2x1" */
+    size?: SvTileSize;
+}
+
+/** Größe einer Kachel im Raster: Spalten x Zeilen, je 1–4 (z. B. "2x1"); siehe src/shared/tileGrid.ts */
+export type SvTileSize = `${number}x${number}`;
+
+/** Werte der Einstellungen einer Web-Component (Namen laut Manifest) */
+export type SvTileSettings = Record<string, string | number | boolean>;
+
+/**
+ * Kachel mit einer Web-Component eines anderen Adapters (common.webComponents, Vertrag `@iobroker/web-components`).
+ * Liegt in einem Raum (Bereich "Kacheln") und/oder als Favorit auf der Startseite.
+ */
+export interface SvTileOverride {
+    /** Adapter, der die Komponente mitbringt, z. B. "flow" */
+    adapter: string;
+    /** Name des Custom Elements laut Manifest, z. B. "flow-diagram" */
+    tag: string;
+    /** Eigener Name; ohne Angabe der Name der Komponente */
+    name?: string;
+    size: SvTileSize;
+    /** Raum; ohne Angabe nur auf der Startseite (dann immer Favorit) */
+    roomId?: string;
+    favorite?: boolean;
+    hidden?: boolean;
+    /** Position im Raum */
+    order?: number;
+    /** Position in den Favoriten (gemeinsam mit den Geräten) */
+    favoriteOrder?: number;
+    settings?: SvTileSettings;
+}
+
+/** Web-Component-Kachel im Model */
+export interface SvTile extends SvTileOverride {
+    /** Stabile ID, beginnt mit "tile:" */
+    id: string;
 }
 
 export interface SvRoomOverride {
@@ -484,50 +523,6 @@ export interface SvUiSettings {
     hideNoRoomHint?: boolean;
     /** Anordnung der Bereiche je Ansicht (z. B. "energy", "home.main") */
     views?: Record<string, SvViewLayout>;
-    /** Karten mit Web-Components anderer Adapter (Startseite) */
-    widgets?: SvWidget[];
-}
-
-/** Wert einer Einstellung einer Web-Component */
-export type SvWidgetSetting = string | number | boolean;
-
-/**
- * Karte mit einer Web-Component eines anderen Adapters (@iobroker/web-components), z. B. ein echarts-Diagramm.
- * Reihenfolge, Ausblenden und Breite laufen über die Anordnung der Ansicht (Schlüssel "wc.<id>").
- */
-export interface SvWidget {
-    /** Stabile Kennung, z. B. "w1a2b3c4d" */
-    id: string;
-    /** Adapter, der die Komponente mitbringt, z. B. "echarts" */
-    adapter: string;
-    /** Name des Custom Elements, z. B. "iob-echarts-chart" */
-    tag: string;
-    /** Überschrift der Karte (optional) */
-    title?: string;
-    /** Höhe in px (sonst die Wunschgröße der Komponente) */
-    height?: number;
-    /** Werte der Einstellungen laut Manifest */
-    settings: Record<string, SvWidgetSetting>;
-}
-
-export const WIDGET_KEY_PREFIX = 'wc.';
-export const WIDGET_MIN_HEIGHT = 80;
-export const WIDGET_MAX_HEIGHT = 1200;
-
-/** Text in einer oder mehreren Sprachen (wie common.name) */
-export type SvText = string | Record<string, string>;
-
-/** Web-Component eines installierten Adapters (Kurzform des Manifests; das Manifest lädt die App bei Bedarf) */
-export interface SvWebComponent {
-    adapter: string;
-    tag: string;
-    name: SvText;
-    description?: SvText;
-    /** URL des Manifests, z. B. "adapter/echarts/webcomponents/echarts-chart.json" (relativ zur App) */
-    manifestUrl: string;
-    /** URL des Bildes (relativ zur App) */
-    icon?: string;
-    size?: { width: number; height: number; noResize?: boolean };
 }
 
 /** Breite einer Karte im Desktop-Raster */
@@ -546,6 +541,8 @@ export interface SvOverrides {
     version: 1;
     devices: Record<string, SvDeviceOverride>;
     rooms: Record<string, SvRoomOverride>;
+    /** Web-Component-Kacheln nach ID */
+    tiles?: Record<string, SvTileOverride>;
     ui?: SvUiSettings;
 }
 
@@ -589,7 +586,24 @@ export type SvEdit =
     | { kind: 'device'; id: string; patch: { [K in keyof SvDeviceOverride]?: SvDeviceOverride[K] | null } }
     | { kind: 'room'; id: string; patch: { [K in keyof SvRoomOverride]?: SvRoomOverride[K] | null } }
     | { kind: 'deviceOrder'; ids: string[] }
+    /** Reihenfolge der Favoriten: Geräte und Kacheln gemeinsam */
     | { kind: 'favoriteOrder'; ids: string[] }
+    /** Web-Component-Kachel anlegen (die ID vergibt der Adapter) */
+    | {
+          kind: 'createTile';
+          tile: Pick<SvTileOverride, 'adapter' | 'tag' | 'size' | 'name' | 'roomId' | 'favorite' | 'settings'>;
+      }
+    /** Web-Component-Kachel ändern; null löscht ein Feld (roomId: null = nur Startseite) */
+    | {
+          kind: 'tile';
+          id: string;
+          patch: {
+              [K in 'name' | 'size' | 'roomId' | 'favorite' | 'hidden' | 'settings']?: SvTileOverride[K] | null;
+          };
+      }
+    | { kind: 'deleteTile'; id: string }
+    /** Reihenfolge der Kacheln im Bereich "Kacheln" eines Raums */
+    | { kind: 'tileOrder'; ids: string[] }
     | { kind: 'roomOrder'; ids: string[] }
     | { kind: 'createRoom'; name: string; /** Gerät gleich in den neuen Raum verschieben */ deviceId?: string }
     | { kind: 'deleteRoom'; id: string }
@@ -604,10 +618,7 @@ export type SvEdit =
           /** Breite einer Karte setzen (null = Standard); widths: null setzt alle zurück */
           width?: { key: string; width: SvCardWidth | null };
           widths?: null;
-      }
-    /** Karte mit Web-Component anlegen oder ändern (gleiche id) */
-    | { kind: 'widget'; widget: SvWidget }
-    | { kind: 'removeWidget'; id: string };
+      };
 
 /** Szene einer Hue-Gruppe (Knopf-State, wird mit true ausgelöst) */
 export interface SvScene {
@@ -714,6 +725,8 @@ export interface SvModel {
     weatherWarnings?: SvWeatherWarning[];
     /** Kameras und ihre Sicherheitsstationen */
     cameras?: SvCamera[];
+    /** Web-Component-Kacheln (ausgeblendete nur mit hidden markiert) */
+    tiles?: SvTile[];
     securityStations?: SvSecurityStation[];
     /** Zustand von ioBroker (Hosts, Instanzen) */
     system?: SvSystemStatus;
@@ -727,8 +740,8 @@ export interface SvModel {
     ui?: SvUiSettings;
     /** Eigenes Endgerät und andere Geräte mit eigenen Anpassungen */
     client?: SvClientInfo;
-    /** Web-Components der installierten Adapter; fehlt, wenn sie in der Instanz nicht erlaubt sind */
-    webComponents?: SvWebComponent[];
+    /** Web-Components anderer Adapter erlaubt (Instanz-Einstellung); sonst fehlen die Kacheln (tiles) */
+    webComponents?: boolean;
 }
 
 export interface SvStateValue {

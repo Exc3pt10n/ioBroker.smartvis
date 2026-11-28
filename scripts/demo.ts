@@ -22,7 +22,6 @@ import {
 } from '../src/lib/clientOverrides';
 import { SmartVisHub } from '../src/lib/hub';
 import { nodeTimers } from '../src/lib/timers';
-import { componentFiles, parseManifest } from '../src/lib/webComponents';
 import { DevServer } from './devServer';
 import type { SvModel, SvStateValue } from '../src/shared/protocol';
 
@@ -740,33 +739,6 @@ const language = toLanguage(process.env.SMARTVIS_LANG || 'de');
 setLanguage(language);
 const result = discover(objects, { language, ignoreAdapters: [] });
 
-// Web-Components: Beispielkomponente aus scripts/demo-components (Adapter "demo"); weitere zum Ausprobieren mit
-// SMARTVIS_WC="echarts=/pfad/zu/ioBroker.echarts/admin;…" (Admin-Ordner, io-package.json liegt daneben)
-const componentDirs: Record<string, string> = { demo: join(__dirname, 'demo-components') };
-for (const part of (process.env.SMARTVIS_WC || '').split(';').filter(Boolean)) {
-    const [adapter, dir] = part.split('=');
-    if (adapter && dir) {
-        componentDirs[adapter] = dir;
-    }
-}
-/** Instanz-Objekte mit common.webComponents, wie die App sie über den Socket von web liest */
-const componentInstances: Record<string, Obj> = Object.fromEntries(
-    Object.entries(componentDirs).map(([adapter, dir]) => {
-        const common =
-            adapter === 'demo'
-                ? { name: 'demo', webComponents: ['webcomponents/demo-value.json'] }
-                : (JSON.parse(readFileSync(join(dir, '..', 'io-package.json'), 'utf8')) as { common: object }).common;
-        const id = `system.adapter.${adapter}.0`;
-        return [id, { _id: id, type: 'instance', common: { ...common, enabled: true }, native: {} } as unknown as Obj];
-    }),
-);
-const allObjects = (): Record<string, Obj> => ({ ...objects, ...componentInstances });
-/** Katalog wie im Adapter (common.webComponents der Instanzen, Manifeste aus den Admin-Ordnern) */
-const catalog = componentFiles(componentInstances).flatMap(
-    ({ adapter, file }) =>
-        parseManifest(adapter, file, JSON.parse(readFileSync(join(componentDirs[adapter], file), 'utf8')))?.info ?? [],
-);
-
 // Anpassungen aus dem Bearbeiten-Modus (in der Demo nur im Speicher)
 // Anpassungen je Endgerät, nur im Speicher (wie overrides.json im Adapter)
 let store = emptyStore();
@@ -774,7 +746,7 @@ const modelFor = (clientId?: string): SvModel => ({
     ...applyOverrides(result.model, overridesFor(store, clientId), true),
     language,
     client: clientInfo(store, clientId),
-    webComponents: catalog,
+    webComponents: true,
 });
 
 const hub = new SmartVisHub(
@@ -941,6 +913,27 @@ function simulateEnergy(): void {
 
 setInterval(simulateEnergy, 2000);
 
+// Web-Components: Beispielkomponente aus scripts/demo-components (Adapter "demo"); weitere zum Ausprobieren mit
+// SMARTVIS_WC="echarts=/pfad/zu/ioBroker.echarts/admin;…" (Admin-Ordner, io-package.json liegt daneben)
+const componentDirs: Record<string, string> = { demo: join(__dirname, 'demo-components') };
+for (const part of (process.env.SMARTVIS_WC || '').split(';').filter(Boolean)) {
+    const [adapter, dir] = part.split('=');
+    if (adapter && dir) {
+        componentDirs[adapter] = dir;
+    }
+}
+/** Instanz-Objekte mit common.webComponents, wie die App sie über den Socket von web liest */
+const componentInstances: Record<string, Obj> = Object.fromEntries(
+    Object.entries(componentDirs).map(([adapter, dir]) => {
+        const common =
+            adapter === 'demo'
+                ? { name: 'demo', webComponents: ['webcomponents/demo-value.json'] }
+                : (JSON.parse(readFileSync(join(dir, '..', 'io-package.json'), 'utf8')) as { common: object }).common;
+        const id = `system.adapter.${adapter}.0`;
+        return [id, { _id: id, type: 'instance', common: { ...common, enabled: true }, native: {} } as unknown as Obj];
+    }),
+);
+const allObjects = (): Record<string, Obj> => ({ ...objects, ...componentInstances });
 /** State, wie ihn eine Web-Component bekommt (wie ioBroker.State) */
 const toState = (st: SvStateValue | null | undefined): ioBroker.State | null =>
     st ? { ...st, lc: st.ts, from: 'system.adapter.demo.0' } : null;

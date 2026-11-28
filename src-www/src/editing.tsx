@@ -1,6 +1,6 @@
 import { getLanguage } from '../../src/shared/i18n';
 import { createContext, useContext } from 'react';
-import type { SvDevice, SvModel, SvRoom } from '../../src/shared/protocol';
+import type { SvDevice, SvModel, SvRoom, SvTile } from '../../src/shared/protocol';
 
 export interface EditState {
     editing: boolean;
@@ -31,6 +31,22 @@ export function favorites(model: SvModel, editing: boolean): SvDevice[] {
                 (a.favoriteOrder ?? Number.MAX_SAFE_INTEGER) - (b.favoriteOrder ?? Number.MAX_SAFE_INTEGER) ||
                 a.name.localeCompare(b.name, getLanguage()),
         );
+}
+
+/** Web-Component-Kachel statt Gerät */
+export function isTile(item: SvDevice | SvTile): item is SvTile {
+    return 'tag' in item;
+}
+
+/** Favoriten der Startseite: Geräte und Web-Component-Kacheln in gemeinsamer Reihenfolge */
+export function favoriteItems(model: SvModel, editing: boolean): (SvDevice | SvTile)[] {
+    const tiles = (model.tiles || []).filter(tile => tile.favorite && (editing || !tile.hidden));
+    const name = (item: SvDevice | SvTile): string => item.name || '';
+    return [...visibleDevices(model, editing).filter(d => d.favorite), ...tiles].sort(
+        (a, b) =>
+            (a.favoriteOrder ?? Number.MAX_SAFE_INTEGER) - (b.favoriteOrder ?? Number.MAX_SAFE_INTEGER) ||
+            name(a).localeCompare(name(b), getLanguage()),
+    );
 }
 
 /** Element in einer Liste um eine Position verschieben */

@@ -5,9 +5,10 @@ import { Icon } from './components/Icon';
 import { Toast } from './components/Toast';
 import { motionAllowed } from './motion';
 import { useConnection } from './connection';
-import { DetailContext } from './detail';
+import { AddTileContext, DetailContext, type TilePlace } from './detail';
 import { EditContext } from './editing';
 import { EditDeviceSheet } from './views/EditSheets';
+import { AddTileSheet, EditTileSheet } from './views/TileSheets';
 import { DeviceDetail } from './views/DeviceDetail';
 import { EnergyView } from './views/EnergyView';
 import { HomeView } from './views/HomeView';
@@ -142,6 +143,7 @@ export function App(): React.JSX.Element {
     );
     const [tab = 'home', param] = route;
     const [detailId, setDetailId] = useState<string | null>(null);
+    const [addTile, setAddTile] = useState<TilePlace | null>(null);
     const [editing, setEditing] = useState(false);
 
     let view: React.JSX.Element;
@@ -172,74 +174,92 @@ export function App(): React.JSX.Element {
     return (
         <EditContext.Provider value={{ editing: editing && !!model?.editable, setEditing }}>
             <DetailContext.Provider value={setDetailId}>
-                {/* Neu aufbauen, wenn sich die Sprache ändert (Texte stehen auch in gespeicherten Zuständen) */}
-                <div
-                    className="app"
-                    key={getLanguage()}
-                >
-                    <nav
-                        className="nav"
-                        aria-label={t('Main navigation')}
+                <AddTileContext.Provider value={setAddTile}>
+                    {/* Neu aufbauen, wenn sich die Sprache ändert (Texte stehen auch in gespeicherten Zuständen) */}
+                    <div
+                        className="app"
+                        key={getLanguage()}
                     >
-                        <div className="nav__brand">SmartVis</div>
-                        {tabs.map(item => (
-                            <a
-                                key={item.id}
-                                href={`#/${item.id}`}
-                                className={`nav__item${tab === item.id ? ' nav__item--active' : ''}${
-                                    // Handy: höchstens 5 Einträge – Beschattung ist dann über "Mehr" erreichbar
-                                    item.id === 'shutters' && hasSecurity ? ' nav__item--wide' : ''
-                                }`}
-                                aria-current={tab === item.id ? 'page' : undefined}
-                                onClick={e => {
-                                    // Über navigate (statt reinem Hash-Link), damit der Wechsel überblendet wird
-                                    if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
-                                        e.preventDefault();
-                                        // Erneut auf den aktiven Tab: nach oben (wie bei iOS-Apps)
-                                        if (tab === item.id && route.length <= 1) {
-                                            window.scrollTo({ top: 0, behavior: motionAllowed() ? 'smooth' : 'auto' });
-                                        } else {
-                                            navigate(item.id);
-                                        }
-                                    }
-                                }}
-                            >
-                                <Icon name={item.icon} />
-                                <span>{item.label}</span>
-                            </a>
-                        ))}
-                    </nav>
-                    <main className="main">
-                        {status !== 'online' && (
-                            <div
-                                className={`banner banner--${status}`}
-                                role="status"
-                            >
-                                {status === 'connecting' ? t('Connecting …') : t('No connection – trying again …')}
-                            </div>
-                        )}
-                        {/* key: neue Seite = neuer Knoten; ohne View Transitions blendet CSS ihn kurz ein */}
-                        <div
-                            key={route.join('/') || 'home'}
-                            className="page"
+                        <nav
+                            className="nav"
+                            aria-label={t('Main navigation')}
                         >
-                            {view}
-                        </div>
-                    </main>
-                    <Toast />
-                    {detailId &&
-                        (editing && model?.editable ? (
-                            <EditDeviceSheet
-                                deviceId={detailId}
+                            <div className="nav__brand">SmartVis</div>
+                            {tabs.map(item => (
+                                <a
+                                    key={item.id}
+                                    href={`#/${item.id}`}
+                                    className={`nav__item${tab === item.id ? ' nav__item--active' : ''}${
+                                        // Handy: höchstens 5 Einträge – Beschattung ist dann über "Mehr" erreichbar
+                                        item.id === 'shutters' && hasSecurity ? ' nav__item--wide' : ''
+                                    }`}
+                                    aria-current={tab === item.id ? 'page' : undefined}
+                                    onClick={e => {
+                                        // Über navigate (statt reinem Hash-Link), damit der Wechsel überblendet wird
+                                        if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                                            e.preventDefault();
+                                            // Erneut auf den aktiven Tab: nach oben (wie bei iOS-Apps)
+                                            if (tab === item.id && route.length <= 1) {
+                                                window.scrollTo({
+                                                    top: 0,
+                                                    behavior: motionAllowed() ? 'smooth' : 'auto',
+                                                });
+                                            } else {
+                                                navigate(item.id);
+                                            }
+                                        }
+                                    }}
+                                >
+                                    <Icon name={item.icon} />
+                                    <span>{item.label}</span>
+                                </a>
+                            ))}
+                        </nav>
+                        <main className="main">
+                            {status !== 'online' && (
+                                <div
+                                    className={`banner banner--${status}`}
+                                    role="status"
+                                >
+                                    {status === 'connecting' ? t('Connecting …') : t('No connection – trying again …')}
+                                </div>
+                            )}
+                            {/* key: neue Seite = neuer Knoten; ohne View Transitions blendet CSS ihn kurz ein */}
+                            <div
+                                key={route.join('/') || 'home'}
+                                className="page"
+                            >
+                                {view}
+                            </div>
+                        </main>
+                        <Toast />
+                        {detailId?.startsWith('tile:') && editing && model?.editable && (
+                            <EditTileSheet
+                                tileId={detailId}
                                 onClose={() => setDetailId(null)}
                             />
-                        ) : (
-                            <DeviceDetail
-                                deviceId={detailId}
-                                onClose={() => setDetailId(null)}
+                        )}
+                        {addTile && editing && model?.editable && (
+                            <AddTileSheet
+                                place={addTile}
+                                onClose={() => setAddTile(null)}
                             />
-                        ))}
-                </div>
+                        )}
+                        {detailId &&
+                            !detailId.startsWith('tile:') &&
+                            (editing && model?.editable ? (
+                                <EditDeviceSheet
+                                    deviceId={detailId}
+                                    onClose={() => setDetailId(null)}
+                                />
+                            ) : (
+                                <DeviceDetail
+                                    deviceId={detailId}
+                                    onClose={() => setDetailId(null)}
+                                />
+                            ))}
+                    </div>
+                </AddTileContext.Provider>
             </DetailContext.Provider>
         </EditContext.Provider>
     );

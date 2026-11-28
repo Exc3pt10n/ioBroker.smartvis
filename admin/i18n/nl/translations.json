@@ -14,5 +14,5 @@
     "Deutsch": "Deutsch",
     "English": "English",
     "Allow web components of other adapters": "Webcomponenten van andere adapters toestaan",
-    "Cards with charts, maps, calendars and more from other adapters (e.g. echarts). Their code runs in the app and can read and switch the states chosen in a card and everything of its own adapter. As long as there is no login, anyone on the network can use them.": "Kaarten met grafieken, plattegronden, agenda's en meer van andere adapters (bijv. echarts). Hun code draait in de app en kan de in een kaart gekozen states en alles van de eigen adapter lezen en schakelen. Zolang er geen login is, kan iedereen in het netwerk ze gebruiken."
+    "Tiles with charts, maps, calendars and more from other adapters (e.g. echarts), in rooms and on the home page. Their code runs in the app with the rights of the user logged in to web.": "Tegels met grafieken, kaarten, agenda's en meer van andere adapters (bijv. echarts), in ruimtes en op de startpagina. Hun code draait in de app met de rechten van de gebruiker die in web is aangemeld."
 }

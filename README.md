@@ -30,7 +30,7 @@ SmartVis detects devices and rooms automatically and shows them as an installabl
 - **More**: ioBroker status (hosts with CPU, memory, disk; adapter instances with problems first), battery overview with battery type from the device model (e.g. "2× AAA", "CR2450"; table from the [Battery Notes](https://github.com/andrew-codechimp/HA-Battery-Notes) library, MIT), detection diagnosis with anonymous report
 - **Further device adapters** with corrected roles and readable names: `shelly`, `sonoff` (Tasmota), `tuya`, `fritzdect`, `zigbee`, `zigbee2mqtt`, `deconz`, `alexa2`, `hue`, `hue-v2`, `philips-hue` (lights, rooms, zones, scenes, smart scenes and motion sensors)
 - **Edit mode** (✎): rename, move to another or a new room, hide, mark as favourite, arrange tiles, rooms and sections by drag & drop; customisations **per end device** (phone and tablet can look different), stored in the ioBroker file storage (`smartvis.0/overrides.json`, part of backups); can be disabled in the instance settings
-- **Cards from other adapters** (optional, off by default): charts, maps, calendars and more as [web components](https://github.com/ioBroker/web-components) of other adapters (e.g. `echarts`, `openweathermap`, `dwd`, `fullcalendar`) on the home page – added, configured and sized (width and height) in edit mode
+- **Tiles in any size** (up to 4 × 4): wide tiles operate dimmers, blinds, thermostats and media players directly; **web components** of other adapters (`common.webComponents`, as in vis-2 and devices) can be added as tiles in rooms and on the home page (optional, off by default)
 - Runs in the ioBroker **web adapter** (`/smartvis/`): login and HTTPS come from the web instance; the app only receives detected states and may only write to released states
 - Responsive: bottom navigation on phones, sidebar from tablet size, light/dark mode automatically
 
@@ -44,11 +44,11 @@ Requirements: js-controller ≥ 6.0.11, Admin ≥ 7.6.20, web ≥ 7.0.3, Node.js
 
 **Login and rights** are those of the web instance: enable authentication (and HTTPS) there if SmartVis is reachable from outside the home network. The user needs the right to send messages to instances (`sendto`). With web ≥ 9.1.13 and js-controller ≥ 7.2.5, switching uses the rights of the logged-in user; with older versions SmartVis writes with its own rights and says so in its log at start. Every end device changes only its own customizations; resetting those of all devices or removing another device needs an administrator. Without login in web, anyone in the network can use SmartVis – use it only in your home network or via VPN. Edit mode can be disabled in the instance settings.
 
-### Cards from other adapters (web components)
+### Tiles from other adapters (web components)
 
-Adapters can bring their own cards as web components (listed in `common.webComponents` of their `io-package.json`). After enabling *Allow web components of other adapters* in the instance settings, choose *Edit* → *+ Add card from another adapter* on the home page, pick a component and fill in its settings. Components built with React (e.g. openweathermap) need web ≥ 9.2.0.
+Adapters can bring their own tiles as web components (listed in `common.webComponents` of their `io-package.json`, e.g. `echarts`). After enabling *Allow web components of other adapters* in the instance settings, choose *Edit* → *Add tile* in a room or among the favourites on the home page, pick a component, its size (up to 4 × 4) and fill in its settings. Components with React need web ≥ 9.2.0.
 
-The code of such a card comes from the other adapter and runs in the app. It gets the socket of web and with it the rights of the logged-in web user – SmartVis does not check its requests. Keep the option off if you do not need it, and enable authentication in web if others can open SmartVis.
+The code of such a tile comes from the other adapter and runs in the app. It gets the socket of web and with it the rights of the logged-in web user – SmartVis does not check its requests. Keep the option off if you do not need it, and enable authentication in web if others can open SmartVis.
 
 ## Configuration
 
@@ -58,7 +58,7 @@ The code of such a card comes from the other adapter and runs in the app. It get
 | Rediscovery after object change | `10` s | Delay after object changes; at the latest 5 minutes after the first change, even if objects keep changing |
 | Ignored adapters | `system,admin,…,iot` | Skipped during discovery |
 | Allow edit mode | on | Save customisations from the app |
-| Allow web components of other adapters | off | Cards with web components of other adapters on the home page (see above) |
+| Allow web components of other adapters | off | Tiles with web components of other adapters in rooms and on the home page (see above) |
 
 ## Development
 
@@ -82,6 +82,10 @@ See [DEVELOPMENT.md](DEVELOPMENT.md).
 - (Exc3pt10n) Camera pictures are loaded directly from the file storage via web; several SmartVis instances can be opened with `/smartvis/?instance=N`
 - (Exc3pt10n) SmartVis appears as a tile on the start page of web
 - (Exc3pt10n) Instance settings: the ignored adapters are entered as chips (one adapter per chip) instead of a comma-separated text; existing settings are kept
+- (Exc3pt10n) Tile grid with sizes: tiles can span several columns and rows (up to 4 × 4). Dimmers, blinds, thermostats and media players can be made wide (2 × 1) in edit mode and are then operated directly on the tile (brightness, up/stop/down, setpoint, playback)
+- (Exc3pt10n) Web components of other adapters (`common.webComponents`, contract of `@iobroker/web-components`, as in vis-2 and devices) can be added as tiles in edit mode: in a room (section "Tiles") or as favourites on the home page, with any size and the settings the component describes. React components need web ≥ 9.2.0
+- (Exc3pt10n) `tile.html` shows a single web component for the WebView of native apps (only if the instance allows web components; it accepts messages only from an embedding page of the same origin); the placement of the tiles is a shared algorithm with test vectors (`src/shared/tileGrid.vectors.json`)
+- (Exc3pt10n) Cards from other adapters of 0.19.0 are taken over as favourite tiles on the home page (size from their width and height, in their previous order at the end of the favourites); the components get the socket of web instead of the request gateway of SmartVis, with the rights of the logged-in web user. The instance setting *Allow web components of other adapters* stays and is off by default
 
 ### 0.19.2 (2026-11-29)
 

@@ -198,6 +198,7 @@ button {
 
 .tile {
     position: relative;
+    min-width: 0;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
@@ -262,6 +263,8 @@ button {
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
+    overflow-wrap: anywhere;
+    hyphens: auto;
 }
 
 .tile__value {
@@ -1157,6 +1160,7 @@ details[open] > summary > .chevron {
 /* ===== Kachel-Details ===== */
 .tile-wrap {
     position: relative;
+    min-width: 0;
     display: grid;
 }
 
@@ -4698,184 +4702,338 @@ button.battery__row {
     text-transform: uppercase;
 }
 
-/* ===== Karten mit Web-Components anderer Adapter ===== */
-.wcard {
-    padding: 12px 16px 16px;
+/* ===== Kachelraster mit Größen (tileGrid.ts) ===== */
+.grid--tiles {
+    grid-auto-rows: minmax(112px, auto);
 }
 
-.wcard__title {
-    margin: 0 0 8px;
+.grid__cell {
+    display: grid;
+    min-width: 0;
 }
 
-.wcard__host {
-    position: relative;
+/* Breite Gerätekachel: Name und Wert links, Bedienung rechts unten (neben dem ⋯ oben rechts) */
+.tile-wrap--wide .tile {
+    padding-right: calc(50% + 8px);
+}
+
+.quick {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
     display: flex;
-    min-width: 0;
-    overflow: hidden;
-    margin: 0 auto;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    width: calc(50% - 20px);
 }
 
-.wcard__host > :not(p) {
-    flex: 1;
-    min-width: 0;
+.quick--slider .slider {
+    width: 100%;
+}
+
+.slider--compact .slider__head {
+    display: none;
+}
+
+.quick__btn {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--surface-2);
+    color: var(--text);
+    font-size: 16px;
+    cursor: pointer;
+}
+
+.quick__btn:active:not(:disabled) {
+    transform: scale(0.94);
+}
+
+.quick__btn:disabled {
+    opacity: 0.35;
+    cursor: default;
+}
+
+.quick__value {
+    min-width: 3.2em;
+    text-align: center;
+    font-size: 17px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+/* ===== Web-Components ===== */
+.tile--wc {
+    display: block;
+    padding: 0;
+    overflow: hidden;
+    cursor: default;
+}
+
+.tile--wc:active:not(:disabled) {
+    transform: none;
+}
+
+.tile-wrap.is-editing .tile--wc {
+    padding-bottom: 0;
+}
+
+.wc {
+    position: relative;
     width: 100%;
     height: 100%;
 }
 
-.wcard__host > p.empty {
-    margin: auto;
-}
-
-/* Im Bearbeiten-Modus nur anordnen: Klicks gehen nicht an die Komponente */
-.wcard__host--editing > * {
-    pointer-events: none;
-}
-
-.wcard--missing {
-    padding: 16px;
-}
-
-.home__addcard {
-    display: block;
-    margin: 4px 0 16px;
-}
-
-.wpick {
-    list-style: none;
-    margin: 0;
-    padding: 0;
+.wc__mount {
+    position: absolute;
+    inset: 0;
     display: grid;
-    gap: 8px;
 }
 
-.wpick__item {
-    display: flex;
-    align-items: center;
-    gap: 12px;
+/* Innenabstand wie bei Gerätekacheln: Komponenten füllen ihre Box und haben keinen eigenen Rand */
+.tile--wc .wc__mount {
+    inset: 14px;
+}
+
+.wc__mount > * {
+    display: block;
     width: 100%;
-    min-height: 56px;
-    padding: 10px 12px;
-    border: 1px solid var(--surface-2);
-    border-radius: 14px;
-    background: var(--bg);
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+}
+
+.wc__state {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 12px;
+    color: var(--text-muted);
+    font-size: 13px;
+    text-align: center;
+}
+
+.wc__state--error {
+    color: var(--warn);
+}
+
+/* Bearbeiten: die Komponente reagiert nicht (editMode), ein Knopf darüber öffnet ihre Einstellungen */
+.tile__cover {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 12px 14px;
+    border: 0;
+    border-radius: var(--radius);
+    background: color-mix(in srgb, var(--surface) 55%, transparent);
+    color: var(--text);
     text-align: left;
     cursor: pointer;
 }
 
-.wpick__item:hover,
-.wpick__item:focus-visible {
-    border-color: var(--accent);
+.tile__covername {
+    max-width: 100%;
+    padding: 2px 8px;
+    border-radius: 8px;
+    background: var(--surface);
+    font-size: 15px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
-.wpick__icon {
-    flex: none;
-    width: 36px;
-    height: 36px;
-    object-fit: contain;
+.tile-wrap--wc .draghandle,
+.tile-wrap--wc .movebtns {
+    z-index: 1;
+}
+
+.tile--add {
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border: 2px dashed color-mix(in srgb, var(--text-muted) 40%, transparent);
+    background: transparent;
+    box-shadow: none;
+    color: var(--text-muted);
+}
+
+.tile--add .tile__icon {
+    margin-bottom: 0;
+    font-size: 20px;
+}
+
+/* Auswahl der Komponente */
+.wclist {
     display: grid;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.wclist__item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 12px;
+    border: 0;
+    border-radius: 14px;
+    background: var(--surface-2);
+    color: var(--text);
+    text-align: left;
+    cursor: pointer;
+}
+
+.wclist__item:hover,
+.wclist__item:focus-visible {
+    background: var(--accent-soft);
+}
+
+.wclist__icon {
+    display: grid;
+    flex: none;
     place-items: center;
+    width: 40px;
+    height: 40px;
     font-size: 22px;
 }
 
-.wpick__text {
+.wclist__icon img {
+    max-width: 40px;
+    max-height: 40px;
+}
+
+.wclist__text {
     display: grid;
     gap: 2px;
     min-width: 0;
 }
 
-.wpick__name {
+.wclist__name {
     font-weight: 600;
 }
 
-.wpick__desc {
-    font-size: 13px;
-    color: var(--text-muted);
-    overflow: hidden;
-    text-overflow: ellipsis;
+.wclist__desc {
     display: -webkit-box;
+    overflow: hidden;
+    color: var(--text-muted);
+    font-size: 13px;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
 }
 
-.wsettings__head {
-    margin: 16px 0 0;
-    font-size: 15px;
-}
-
-.wsettings__divider {
-    border: 0;
-    border-top: 1px solid var(--surface-2);
-    margin: 12px 0;
-}
-
-.wsettings__slider {
+/* Größe wählen: 4 × 4 Zellen */
+.sizepick {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 14px;
 }
 
-.wsettings__slider input {
-    flex: 1;
+.sizepick__grid {
+    display: grid;
+    grid-template-columns: repeat(4, 32px);
+    grid-auto-rows: 24px;
+    gap: 4px;
 }
 
-.wsettings__value {
-    min-width: 3ch;
+.sizepick__cell {
+    padding: 0;
+    border: 0;
+    border-radius: 5px;
+    background: var(--surface-2);
+    cursor: pointer;
+}
+
+.sizepick__cell--on {
+    background: var(--accent);
+}
+
+.sizepick__cell:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.sizepick__label {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Einstellungen einer Komponente */
+.settings-group {
+    display: contents;
+}
+
+.settings-divider {
+    width: 100%;
+    margin: 4px 0;
+    border: 0;
+    border-top: 1px solid var(--surface-2);
+}
+
+.field__value {
+    min-width: 3em;
     text-align: right;
     font-variant-numeric: tabular-nums;
 }
 
-.wsettings__color {
-    display: flex;
-    gap: 8px;
-    align-items: center;
+.objpick {
+    position: relative;
 }
 
-.wsettings__color input[type='color'] {
-    flex: none;
-    width: 48px;
-    height: 48px;
-    padding: 4px;
-    border: 1px solid var(--surface-2);
-    border-radius: 12px;
-    background: var(--bg);
-}
-
-.wobj__row {
-    display: flex;
-    gap: 4px;
-    align-items: center;
-}
-
-.wobj__list {
-    list-style: none;
-    margin: 4px 0 0;
-    padding: 4px;
+.objpick__list {
+    position: absolute;
+    top: calc(100% + 4px);
+    right: 0;
+    left: 0;
+    z-index: 5;
     max-height: 260px;
-    overflow-y: auto;
-    border: 1px solid var(--surface-2);
+    margin: 0;
+    padding: 4px;
+    overflow: auto;
     border-radius: 12px;
     background: var(--surface);
+    box-shadow: 0 6px 24px rgb(0 0 0 / 18%);
+    list-style: none;
 }
 
-.wobj__item {
+.objpick__list button {
     display: grid;
-    gap: 2px;
     width: 100%;
     padding: 8px 10px;
     border: 0;
     border-radius: 8px;
     background: none;
+    color: var(--text);
     text-align: left;
     cursor: pointer;
 }
 
-.wobj__item:hover,
-.wobj__item[aria-selected='true'] {
-    background: var(--accent-soft);
+.objpick__list button:hover {
+    background: var(--surface-2);
 }
 
-.wobj__id {
+.objpick__id {
+    font-family: ui-monospace, monospace;
     font-size: 12px;
-    color: var(--text-muted);
     word-break: break-all;
+}
+
+.objpick__name,
+.objpick__empty {
+    color: var(--text-muted);
+    font-size: 12px;
+}
+
+.objpick__empty {
+    padding: 8px 10px;
 }

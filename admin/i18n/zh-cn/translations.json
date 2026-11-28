@@ -14,5 +14,5 @@
     "Deutsch": "Deutsch",
     "English": "English",
     "Allow web components of other adapters": "允许其他适配器的 Web 组件",
-    "Cards with charts, maps, calendars and more from other adapters (e.g. echarts). Their code runs in the app and can read and switch the states chosen in a card and everything of its own adapter. As long as there is no login, anyone on the network can use them.": "来自其他适配器（例如 echarts）的图表、地图、日历等卡片。它们的代码在应用中运行，可以读取和切换卡片中所选的状态以及其适配器的所有内容。在没有登录功能之前，网络中的任何人都可以使用它们。"
+    "Tiles with charts, maps, calendars and more from other adapters (e.g. echarts), in rooms and on the home page. Their code runs in the app with the rights of the user logged in to web.": "来自其他适配器（例如 echarts）的图表、地图、日历等磁贴，可放在房间和主页上。它们的代码在应用中以登录 web 的用户权限运行。"
 }

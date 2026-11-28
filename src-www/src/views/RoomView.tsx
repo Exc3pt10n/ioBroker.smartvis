@@ -12,10 +12,15 @@ import { switchLights } from '../lightActions';
 import { isLight, roomDevices, roomStatus } from '../rooms';
 import { useEditing, visibleDevices } from '../editing';
 import { scenesForRoom } from '../scenes';
+import { useAddTile } from '../detail';
+import { deviceTileSize } from '../tileSizes';
+import { WebComponentTile } from '../components/WebComponentTile';
+import { AddTileButton } from './TileSheets';
 
 export function RoomView({ roomId, onBack }: { roomId: string; onBack: () => void }): React.JSX.Element {
     const { model, states } = useConnection();
     const { editing } = useEditing();
+    const addTile = useAddTile();
     if (!model) {
         return <p className="empty">{t('Loading …')}</p>;
     }
@@ -47,6 +52,8 @@ export function RoomView({ roomId, onBack }: { roomId: string; onBack: () => voi
             : [];
 
     const cameras = isNone ? [] : (model.cameras || []).filter(c => c.roomId === roomId);
+    // Web-Component-Kacheln dieses Raums (ausgeblendete nur im Bearbeiten-Modus)
+    const tiles = isNone ? [] : (model.tiles || []).filter(tile => tile.roomId === roomId && (editing || !tile.hidden));
 
     // Bereiche: je Gerätegruppe eine Karte, Szenen direkt nach dem Licht (Anordnung gilt für alle Räume)
     const deviceSections: SectionDef[] = groups.flatMap(({ group, devices: list }): SectionDef[] => [
@@ -86,6 +93,7 @@ export function RoomView({ roomId, onBack }: { roomId: string; onBack: () => voi
                         items={list}
                         getId={d => d.id}
                         kind="deviceOrder"
+                        tileSize={deviceTileSize}
                         render={(d, order) => (
                             <DeviceTile
                                 key={d.id}
@@ -136,6 +144,45 @@ export function RoomView({ roomId, onBack }: { roomId: string; onBack: () => voi
                 </section>
             ) : null,
         },
+        {
+            key: 'tiles',
+            label: t('Tiles'),
+            node:
+                tiles.length || (editing && !isNone && model.webComponents) ? (
+                    <section
+                        className="group"
+                        aria-labelledby="group-tiles"
+                    >
+                        <div className="group__head">
+                            <h2
+                                id="group-tiles"
+                                className="subtitle"
+                            >
+                                <span aria-hidden="true">🧩</span> {t('Tiles')}
+                                <span className="group__count">{tiles.length}</span>
+                            </h2>
+                        </div>
+                        <SortableGrid
+                            items={tiles}
+                            getId={tile => tile.id}
+                            kind="tileOrder"
+                            tileSize={tile => tile.size}
+                            render={(tile, order) => (
+                                <WebComponentTile
+                                    key={tile.id}
+                                    tile={tile}
+                                    reorder={{ ids: order, kind: 'tileOrder' }}
+                                />
+                            )}
+                            after={
+                                editing && model.webComponents ? (
+                                    <AddTileButton onClick={() => addTile({ roomId })} />
+                                ) : undefined
+                            }
+                        />
+                    </section>
+                ) : null,
+        },
     ];
 
     return (
@@ -175,7 +222,7 @@ export function RoomView({ roomId, onBack }: { roomId: string; onBack: () => voi
                     'Tap a tile to rename, move or hide it · drag tiles and sections by the handle ⠿ · the order of sections applies to all rooms',
                 )}
             />
-            {devices.length === 0 && cameras.length === 0 ? (
+            {devices.length === 0 && cameras.length === 0 && tiles.length === 0 && !editing ? (
                 <p className="empty">{t('No devices in this room.')}</p>
             ) : (
                 <CustomSections

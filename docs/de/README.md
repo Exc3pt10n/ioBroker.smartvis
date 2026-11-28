@@ -26,6 +26,8 @@ SmartVis erkennt Geräte und Räume automatisch und zeigt sie ohne manuelles Anl
   - Alle Ansichten anpassbar: Bereiche bzw. Karten auf Startseite, Energie, Beschattung, Raumansicht (gilt für alle Räume) und „Mehr“ per Ziehen oder ↑ ↓ anordnen und aus-/einblenden; je Ansicht zurücksetzbar
   - Räume umbenennen, ausblenden, sortieren, selbst anlegen und wieder löschen
   - Favoriten oben auf der Startseite (auch per ☆ in der Detailansicht)
+  - **Kachelgrößen:** Dimmer, Rollläden, Thermostate und Medien-Player lassen sich in den Anpassungen des Geräts breit machen (2 × 1). Die breite Kachel bedient das Gerät direkt: Helligkeit, Auf/Stopp/Zu, Solltemperatur ±, Wiedergabe. Auf dem Handy hat das Raster 2 Spalten, ab Tablet so viele wie passen; kleine Kacheln füllen Lücken neben großen
+  - **Web-Components als Kacheln:** Adapter, die Web-Components mitbringen (`common.webComponents`, wie bei vis-2 und devices), erscheinen unter „Kachel hinzufügen“ – im Raum (Bereich „Kacheln“) und bei den Favoriten der Startseite. Größe (bis 4 × 4), Name, Raum, Favorit und die Einstellungen der Komponente sind wählbar; ein Tipp im Bearbeiten-Modus öffnet sie wieder, dort lässt sich die Kachel auch löschen. Komponenten mit React brauchen web ≥ 9.2.0. Kacheln eines gelöschten Raums bleiben auf der Startseite
   - **Je Endgerät:** Jedes Handy, Tablet bzw. jeder Browser hat eigene Anpassungen (erkannt an einer im Browser gespeicherten Kennung). Neue Geräte starten mit den gemeinsamen Anpassungen aus der Zeit vor 0.2.0
   - Unter **Mehr → Anpassungen**: Gerät umbenennen, Anpassungen eines anderen Geräts übernehmen, **dieses Gerät** oder **alle Geräte** auf den Ausgangszustand (automatische Erkennung) zurücksetzen, alte Geräte entfernen
   - Gespeichert im ioBroker-Dateispeicher (`smartvis.0/overrides.json`, Teil von Backups); Anpassungen hängen an stabilen Objekt-IDs und überleben Neu-Erkennungen
@@ -61,7 +63,6 @@ SmartVis erkennt Geräte und Räume automatisch und zeigt sie ohne manuelles Anl
 - **Batterie-Übersicht** unter Mehr: alle batteriebetriebenen Geräte mit Ladestand bzw. „schwach“, schwache zuerst, mit Batterieart aus dem Gerätemodell (Tabelle aus der Gerätebibliothek von [Battery Notes](https://github.com/andrew-codechimp/HA-Battery-Notes), MIT-Lizenz)
 - **Diagnose der Erkennung** unter Mehr → Erkennung: erkannte Geräte je Adapter, Kanäle ohne Kachel mit Grund und Datenpunkten, anonymer Bericht zum Teilen
 - Adapterspezifische Regeln gegen Kachel-Rauschen: Homematic IP nur den ersten virtuellen Kanal je Ausgang (keine Wartungs-, Tasten-, Wochenprofil- oder Schwellwert-Kanäle), Hue ohne Sensoren, Smart Scenes, Entertainment-Bereiche und Altlasten der alten Objektstruktur, Alexa nur Player
-- **Karten aus anderen Adaptern** (optional, standardmäßig aus): Diagramme, Karten, Kalender und mehr als [Web-Components](https://github.com/ioBroker/web-components) anderer Adapter (z. B. `echarts`, `openweathermap`, `dwd`, `fullcalendar`) auf der Startseite – siehe unten
 - Läuft im ioBroker-**web-Adapter** (`/smartvis/`): Anmeldung, HTTPS und Benutzerrechte kommen von der web-Instanz; die App erhält nur erkannte States, Schreibzugriffe nur auf freigegebene States
 - **Energie-Sicht** mit Energiefluss (PV, Haus, Batterie, Netz, Auto) und Tageswerten über Adapter-Profile:
   - [ioBroker.qhome-ess-hyb-g2](https://github.com/Exc3pt10n/ioBroker.qhome-ess-hyb-g2) (QCells Q.HOME+ ESS HYB-G2) – inkl. zusätzlicher PV-Erzeuger (`PvPwTotal`/`PvPwExt`) und aller Energiezähler (Tag, Monat, Quartal, Halbjahr, Jahr jeweils mit Vorperiode, Gesamt)
@@ -105,19 +106,19 @@ Voraussetzungen: js-controller ≥ 6.0.11, Admin ≥ 7.6.20, web ≥ 7.0.3, Node
 | Neu-Erkennung | `10` s | Wartezeit nach Objektänderungen; spätestens 5 Minuten nach der ersten Änderung, auch wenn sich Objekte weiter ändern |
 | Ignorierte Adapter | `system,admin,…,iot` | Werden bei der Erkennung übersprungen |
 | Bearbeiten-Modus erlauben | an | Anpassungen aus der App speichern |
-| Web-Components anderer Adapter erlauben | aus | Karten mit Web-Components anderer Adapter auf der Startseite (siehe unten) |
+| Web-Components anderer Adapter erlauben | aus | Kacheln mit Web-Components anderer Adapter in Räumen und auf der Startseite (siehe unten) |
 
-### Karten aus anderen Adaptern (Web-Components)
+### Kacheln aus anderen Adaptern (Web-Components)
 
-Adapter können eigene Karten als Web-Components mitbringen (in ihrer `io-package.json` unter `common.webComponents`), z. B. echarts (Diagramme aus Presets oder dem Verlauf eines Datenpunkts), openweathermap (Wetter), dwd (Warnungen) oder fullcalendar (Kalender).
+Adapter können eigene Kacheln als Web-Components mitbringen (in ihrer `io-package.json` unter `common.webComponents`), z. B. echarts (Diagramme aus Presets oder dem Verlauf eines Datenpunkts), openweathermap (Wetter), dwd (Warnungen) oder fullcalendar (Kalender).
 
 1. In den Instanz-Einstellungen von SmartVis *Web-Components anderer Adapter erlauben* einschalten.
-2. In der App auf der Startseite *Bearbeiten* (✎) → *+ Karte aus einem anderen Adapter hinzufügen*, Komponente wählen und ihre Einstellungen ausfüllen; Datenpunkte lassen sich nach ID oder Name suchen.
-3. Überschrift, Höhe (⚙ an der Karte) und auf dem Desktop die Breite (⅓, ½, ⅔, ganz) lassen sich jederzeit ändern; Karten werden wie die anderen Bereiche verschoben und ausgeblendet – je Endgerät.
+2. In der App *Bearbeiten* (✎) → *Kachel hinzufügen* – in einem Raum (Bereich „Kacheln“) oder bei den Favoriten der Startseite –, Komponente wählen, Größe (bis 4 × 4), Name und ihre Einstellungen festlegen; Datenpunkte lassen sich nach ID oder Name suchen.
+3. Ein Tipp auf die Kachel im Bearbeiten-Modus öffnet die Einstellungen wieder; dort lässt sie sich auch löschen. Kacheln werden wie Gerätekacheln verschoben und ausgeblendet – je Endgerät.
 
-Komponenten auf Basis von React (z. B. openweathermap) brauchen web ab 9.2.0.
+Der Code einer solchen Kachel stammt aus dem anderen Adapter und läuft in der App. Sie bekommt den Socket von web und damit die Rechte des angemeldeten web-Benutzers – SmartVis prüft ihre Anfragen nicht selbst. Die Einstellung also nur einschalten, wenn sie gebraucht wird, und in web die Anmeldung aktivieren, wenn andere SmartVis öffnen können. Komponenten mit React brauchen web ≥ 9.2.0.
 
-Der Code einer solchen Karte stammt aus dem anderen Adapter und läuft in der App. Sie bekommt den Socket von web und damit die Rechte des angemeldeten web-Benutzers – SmartVis prüft ihre Anfragen nicht selbst. Die Einstellung also nur einschalten, wenn sie gebraucht wird, und in web die Anmeldung aktivieren, wenn andere SmartVis öffnen können.
+Karten aus SmartVis 0.19.0 werden beim Update zu Kacheln bei den Favoriten der Startseite (Größe aus Breite und Höhe der Karte), in ihrer bisherigen Reihenfolge am Ende der Favoriten.
 
 ## Entwicklung
 

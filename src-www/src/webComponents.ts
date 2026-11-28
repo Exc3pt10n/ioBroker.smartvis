@@ -1,165 +1,129 @@
+/**
+ * Web-Components anderer Adapter (common.webComponents, Vertrag `@iobroker/web-components` – wie in vis-2 und devices).
+ *
+ * Die Manifeste werden einmal je Seite gelesen (für "Kachel hinzufügen" und die Einstellungen); das Modul einer
+ * Komponente lädt erst ihre erste Kachel. Die Dateien liefert web unter /adapter/<Adapter>/ aus, also neben /smartvis/.
+ */
 import {
-    getDefaultSettings,
-    getSettingTypes,
+    getDefaultTheme,
     getText,
-    toSettings,
-    toWebComponentTheme,
-    type WebComponentManifest,
-    type WebComponentSettings,
+    getWebComponentSources,
+    loadWebComponents,
+    type LoadedWebComponent,
+    type WebComponentInstance,
+    type WebComponentSocket,
     type WebComponentTheme,
 } from '@iobroker/web-components';
-import { getLanguage, t } from '../../src/shared/i18n';
-import type { SvText, SvWebComponent, SvWidget } from '../../src/shared/protocol';
-import { connection, type HostSocket } from './connection';
+import { useEffect, useMemo, useSyncExternalStore } from 'react';
+import { getLanguage } from '../../src/shared/i18n';
+import { connection } from './connection';
+import { useMediaQuery } from './media';
 
-/**
- * Web-Components anderer Adapter (@iobroker/web-components): Manifest und Modul laden (von web unter
- * /adapter/<Adapter>/), der Socket von web für die Karten, Farbschema.
- */
-
-/** Text eines Manifests in der Sprache der Oberfläche */
-export function text(value: SvText | undefined | null): string {
-    return getText(value as never, getLanguage());
+interface ComponentsState {
+    components?: LoadedWebComponent[];
+    error?: string;
 }
 
-const manifests = new Map<string, Promise<WebComponentManifest>>();
+let state: ComponentsState = {};
+let loading: Promise<LoadedWebComponent[]> | undefined;
+const listeners = new Set<() => void>();
 
-/** Manifest einer Komponente (einmal je Sitzung geladen) */
-export function loadManifest(component: SvWebComponent): Promise<WebComponentManifest> {
-    let promise = manifests.get(component.manifestUrl);
-    if (!promise) {
-        promise = fetch(component.manifestUrl, { cache: 'no-cache' }).then(async res => {
-            if (!res.ok) {
-                throw new Error(t('Manifest of {name} could not be loaded', { name: component.tag }));
-            }
-            return (await res.json()) as WebComponentManifest;
-        });
-        promise.catch(() => manifests.delete(component.manifestUrl));
-        manifests.set(component.manifestUrl, promise);
+function setState(next: ComponentsState): void {
+    state = next;
+    for (const listener of listeners) {
+        listener();
     }
-    return promise;
 }
 
-const modules = new Map<string, Promise<void>>();
-
-/** Modul der Komponente importieren, das das Custom Element registriert */
-export function defineComponent(component: SvWebComponent, manifest: WebComponentManifest): Promise<void> {
-    if (customElements.get(component.tag)) {
-        return Promise.resolve();
+/** Manifeste aller Adapter lesen (einmal; nach einem Fehler beim nächsten Aufruf erneut) */
+export function loadComponents(): Promise<LoadedWebComponent[]> {
+    const socket = connection.socket;
+    if (!socket) {
+        if (!state.components) {
+            setState({ components: [] });
+        }
+        return Promise.resolve([]);
     }
-    let promise = modules.get(component.tag);
-    if (!promise) {
-        const base = new URL(component.manifestUrl, document.baseURI);
-        const url = new URL(manifest.module || '', base).href;
-        promise = import(/* @vite-ignore */ url).then(() => {
-            if (!customElements.get(component.tag)) {
-                throw new Error(t('{name} does not define the element', { name: component.tag }));
-            }
-        });
-        promise.catch(() => modules.delete(component.tag));
-        modules.set(component.tag, promise);
-    }
-    return promise;
+    loading ||= socket
+        .waitForFirstConnection()
+        .then(() => socket.getObjectViewSystem('instance', 'system.adapter.', 'system.adapter.香'))
+        .then(instances =>
+            loadWebComponents(
+                getWebComponentSources(Object.values(instances) as WebComponentInstance[], document.baseURI),
+            ),
+        )
+        .then(
+            components => {
+                setState({ components });
+                return components;
+            },
+            (e: unknown) => {
+                loading = undefined;
+                setState({ error: (e as Error)?.message || String(e) });
+                return [];
+            },
+        );
+    return loading;
 }
 
-/** Werte der Einstellungen, wie die Komponente sie bekommt (Standardwerte + gespeicherte, richtig typisiert) */
-export function settingsFor(manifest: WebComponentManifest, widget: Pick<SvWidget, 'settings'>): WebComponentSettings {
-    return toSettings(getSettingTypes(manifest), { ...getDefaultSettings(manifest), ...widget.settings });
+/** Die Web-Components der installierten Adapter; lädt sie beim ersten Gebrauch */
+export function useWebComponents(): ComponentsState {
+    const current = useSyncExternalStore(
+        listener => {
+            listeners.add(listener);
+            return () => listeners.delete(listener);
+        },
+        () => state,
+    );
+    useEffect(() => {
+        void loadComponents();
+    }, []);
+    return current;
 }
 
-/** Neue Kennung einer Karte */
-export function newWidgetId(): string {
-    const bytes = new Uint8Array(6);
-    crypto.getRandomValues(bytes);
-    return `w${Array.from(bytes, b => (b % 36).toString(36)).join('')}`;
+export function findComponent(
+    components: LoadedWebComponent[] | undefined,
+    adapter: string,
+    tag: string,
+): LoadedWebComponent | undefined {
+    return components?.find(c => c.adapter === adapter && c.manifest.tag === tag);
 }
 
-/** Höhe einer Karte in px */
-export function widgetHeight(widget: SvWidget, component: SvWebComponent | undefined): number {
-    return widget.height ?? Math.min(800, Math.max(120, component?.size?.height ?? 300));
+/** Name einer Komponente in der Sprache der App */
+export function componentName(component: LoadedWebComponent): string {
+    return getText(component.manifest.name, getLanguage()) || component.manifest.tag;
 }
 
-/** Farbschema von SmartVis für die Komponenten (aus den Design-Tokens) */
-export function currentTheme(): WebComponentTheme {
-    const css = getComputedStyle(document.documentElement);
-    const v = (name: string): string => css.getPropertyValue(name).trim();
-    const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    return toWebComponentTheme({
-        type: dark ? 'dark' : 'light',
-        primary: v('--accent'),
-        primaryContrast: dark ? '#0f1115' : '#ffffff',
-        secondary: v('--active'),
-        secondaryContrast: '#15171c',
-        background: v('--bg'),
-        paper: v('--surface'),
-        text: v('--text'),
-        textSecondary: v('--text-muted'),
-        divider: v('--surface-2'),
-        error: v('--warn'),
-        warning: v('--active'),
-        info: v('--accent'),
-        fontFamily: getComputedStyle(document.body).fontFamily,
-        fontSize: 16,
-        borderRadius: 10,
-    });
-}
-
-/** Socket der Karten: der von web (socket-client), mit den Rechten des angemeldeten Benutzers; in der Demo ein Ersatz */
-export function componentSocket(): HostSocket | undefined {
+/** Socket für die Komponenten (Connection von socket-client erfüllt WebComponentSocket) */
+export function componentSocket(): WebComponentSocket | undefined {
     return connection.socket;
 }
 
-/** Arten von Objekten, die die Auswahl "objectId" in den Einstellungen einer Karte durchsucht */
-const FIND_TYPES = new Set(['state', 'channel', 'device', 'folder', 'chart', 'meta', 'config', 'script']);
-const MAX_FIND_RESULTS = 50;
-const views = new Map<string, { at: number; objects: Record<string, ioBroker.Object> }>();
-
-/** Name eines Objekts als Text in der Sprache der Oberfläche */
-function objectName(obj: ioBroker.Object): string {
-    return getText(obj.common?.name ?? '', getLanguage()) || '';
+/** Farben und Schrift von SmartVis als Theme der Komponenten */
+export function hostTheme(dark: boolean): WebComponentTheme {
+    const base = getDefaultTheme(dark ? 'dark' : 'light');
+    const css = getComputedStyle(document.documentElement);
+    const read = (name: string, fallback: string): string => css.getPropertyValue(name).trim() || fallback;
+    const body = getComputedStyle(document.body);
+    return {
+        ...base,
+        primary: read('--accent', base.primary),
+        primaryContrast: dark ? '#0f1115' : '#ffffff',
+        background: read('--bg', base.background),
+        paper: read('--surface', base.paper),
+        text: read('--text', base.text),
+        textSecondary: read('--text-muted', base.textSecondary),
+        divider: read('--surface-2', base.divider),
+        error: read('--warn', base.error),
+        warning: read('--active', base.warning),
+        fontFamily: body.fontFamily || base.fontFamily,
+        fontSize: parseFloat(body.fontSize) || base.fontSize,
+        borderRadius: 10,
+    };
 }
 
-/**
- * Objekte für die Auswahl "objectId" in den Einstellungen einer Karte suchen (Kennung oder Name enthält den
- * Suchtext); über den Socket von web, also nur, was der angemeldete Benutzer sehen darf. Eine Liste je Art und
- * Wurzel bleibt eine Minute gespeichert.
- */
-export async function findObjects(
-    types: string[] | undefined,
-    root: string | undefined,
-    query: string,
-): Promise<{ id: string; name: string }[]> {
-    const socket = componentSocket();
-    if (!socket) {
-        throw new Error(t('No connection'));
-    }
-    const prefix = root || '';
-    const text = query.trim().toLowerCase().slice(0, 100);
-    const result: { id: string; name: string }[] = [];
-    for (const type of (types?.length ? types : ['state']).filter(type => FIND_TYPES.has(type))) {
-        const key = `${type}|${prefix}`;
-        let cached = views.get(key);
-        if (!cached || Date.now() - cached.at > 60_000) {
-            const objects = (await socket.getObjectViewSystem(
-                type as ioBroker.ObjectType,
-                prefix,
-                `${prefix}香`,
-            )) as unknown as Record<string, ioBroker.Object>;
-            cached = { at: Date.now(), objects };
-            views.set(key, cached);
-        }
-        for (const [id, obj] of Object.entries(cached.objects)) {
-            if (prefix && id !== prefix && !id.startsWith(`${prefix}.`)) {
-                continue;
-            }
-            const name = objectName(obj);
-            if (!text || id.toLowerCase().includes(text) || name.toLowerCase().includes(text)) {
-                result.push({ id, name });
-                if (result.length >= MAX_FIND_RESULTS) {
-                    return result;
-                }
-            }
-        }
-    }
-    return result;
+/** Theme, das dem Farbschema des Geräts folgt */
+export function useHostTheme(): WebComponentTheme {
+    const dark = useMediaQuery('(prefers-color-scheme: dark)');
+    return useMemo(() => hostTheme(dark), [dark]);
 }

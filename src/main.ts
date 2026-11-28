@@ -18,7 +18,6 @@ import { SmartVisHub } from './lib/hub';
 import { requirementWarnings } from './lib/requirements';
 import { Debounce, REDISCOVER_MAX_WAIT_MS, rediscoverDelayMs } from './lib/timers';
 import { type SubscribeInfo, WebClients } from './lib/webClients';
-import { componentFiles, parseManifest } from './lib/webComponents';
 import { type SvLanguage, setLanguage, t, toLanguage } from './shared/i18n';
 import type {
     SvClientAction,
@@ -28,7 +27,6 @@ import type {
     SvOverrideStore,
     SvStateValue,
     SvSubscribeAnswer,
-    SvWebComponent,
     ioBrokerValue,
 } from './shared/protocol';
 
@@ -59,9 +57,6 @@ class SmartVis extends utils.Adapter {
     });
     /** Sprache der Oberfläche und der erzeugten Namen */
     private uiLanguage: SvLanguage = 'en';
-    /** Web-Components anderer Adapter (nur wenn in der Instanz erlaubt) */
-    /** Web-Components der installierten Adapter (common.webComponents), nur mit der Einstellung webComponents */
-    private webComponents: SvWebComponent[] = [];
 
     public constructor(options: Partial<utils.AdapterOptions> = {}) {
         // Abos der Apps (clientSubscribe über web) verwaltet js-controller, samt Lebenszeichen und Abmeldung
@@ -175,9 +170,6 @@ class SmartVis extends utils.Adapter {
 
         this.snapshots?.setCameras(this.discovery.model.cameras ?? []);
         await this.syncSubscriptions(this.discovery.stateIds);
-        if (this.config.webComponents === true) {
-            await this.loadWebComponents();
-        }
 
         const { devices, rooms } = this.discovery.model;
         const withoutRoom = devices.filter(d => !d.roomId).length;
@@ -211,39 +203,16 @@ class SmartVis extends utils.Adapter {
             const snapshot = this.snapshots?.snapshot(c.id);
             return snapshot ? { ...c, snapshot } : c;
         });
+        // Web-Components anderer Adapter nur, wenn in der Instanz erlaubt; gespeicherte Kacheln bleiben erhalten
+        const { tiles, ...rest } = model;
+        const webComponents = this.config.webComponents === true;
         return {
-            ...model,
+            ...rest,
             ...(cameras && { cameras }),
+            ...(webComponents && { webComponents, ...(tiles && { tiles }) }),
             language: this.uiLanguage,
             client: clientInfo(this.store, clientId),
-            ...(this.config.webComponents === true && { webComponents: this.webComponents }),
         };
-    }
-
-    /** Manifeste der Web-Components aller installierten Adapter (common.webComponents) */
-    private async loadWebComponents(): Promise<void> {
-        let instances: Record<string, ioBroker.Object> = {};
-        try {
-            instances = await this.getForeignObjectsAsync('system.adapter.*', 'instance');
-        } catch (e) {
-            this.log.warn(`Instances could not be read: ${(e as Error).message}`);
-        }
-        const entries: SvWebComponent[] = [];
-        for (const { adapter, file } of componentFiles(instances)) {
-            try {
-                const { file: content } = await this.readFileAsync(`${adapter}.admin`, file);
-                const entry = parseManifest(adapter, file, JSON.parse(content.toString()));
-                if (entry) {
-                    entries.push(entry.info);
-                } else {
-                    this.log.debug(`Web component ${adapter}/${file} has no usable manifest`);
-                }
-            } catch (e) {
-                this.log.debug(`Web component ${adapter}/${file} could not be read: ${(e as Error).message}`);
-            }
-        }
-        this.webComponents = entries;
-        this.log.debug(`Web components: ${entries.map(e => `${e.adapter}/${e.tag}`).join(', ') || 'none'}`);
     }
 
     private async loadOverrides(): Promise<void> {
@@ -306,6 +275,9 @@ class SmartVis extends utils.Adapter {
     private async applyAndSave(clientId: string | undefined, edit: SvEdit): Promise<void> {
         if (this.config.allowEdit === false) {
             throw new Error(t('Editing is disabled in the adapter settings'));
+        }
+        if (edit.kind === 'createTile' && this.config.webComponents !== true) {
+            throw new Error(t('Web components of other adapters are not allowed in the instance settings.'));
         }
         const next = withOverrides(this.store, clientId, applyEdit(overridesFor(this.store, clientId), edit));
         await this.save(next);

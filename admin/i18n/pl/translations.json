@@ -14,5 +14,5 @@
     "Deutsch": "Deutsch",
     "English": "English",
     "Allow web components of other adapters": "Zezwalaj na komponenty webowe innych adapterów",
-    "Cards with charts, maps, calendars and more from other adapters (e.g. echarts). Their code runs in the app and can read and switch the states chosen in a card and everything of its own adapter. As long as there is no login, anyone on the network can use them.": "Karty z wykresami, mapami, kalendarzami i nie tylko z innych adapterów (np. echarts). Ich kod działa w aplikacji i może odczytywać i przełączać stany wybrane w karcie oraz wszystko z własnego adaptera. Dopóki nie ma logowania, każdy w sieci może z nich korzystać."
+    "Tiles with charts, maps, calendars and more from other adapters (e.g. echarts), in rooms and on the home page. Their code runs in the app with the rights of the user logged in to web.": "Kafelki z wykresami, mapami, kalendarzami i nie tylko z innych adapterów (np. echarts), w pomieszczeniach i na stronie głównej. Ich kod działa w aplikacji z uprawnieniami użytkownika zalogowanego w web."
 }
