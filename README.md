@@ -81,6 +81,7 @@ See [DEVELOPMENT.md](DEVELOPMENT.md).
 - (Exc3pt10n) Cards from other adapters get the socket of web and with it the rights of the logged-in web user; their files come from web (`/adapter/<name>/`, `/lib/esm/`; components built with React need web ≥ 9.2.0)
 - (Exc3pt10n) Camera pictures are loaded directly from the file storage via web; several SmartVis instances can be opened with `/smartvis/?instance=N`
 - (Exc3pt10n) SmartVis appears as a tile on the start page of web
+- (Exc3pt10n) Instance settings: the ignored adapters are entered as chips (one adapter per chip) instead of a comma-separated text; existing settings are kept
 
 ### 0.19.2 (2026-11-29)
 

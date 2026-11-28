@@ -58,9 +58,10 @@
             "xl": 4
         },
         "ignoreAdapters": {
-            "type": "text",
-            "label": "Ignored adapters (comma-separated)",
-            "help": "These adapters are skipped during discovery",
+            "type": "chips",
+            "delimiter": ",",
+            "label": "Ignored adapters",
+            "help": "These adapters are skipped during discovery. Type the name of an adapter and press Enter",
             "newLine": true,
             "xs": 12,
             "sm": 12,
