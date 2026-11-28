@@ -29,6 +29,10 @@ The demo brings an example web component (`scripts/demo-components`). Components
 `SMARTVIS_WC="echarts=<path>/iobroker.echarts/admin;openweathermap=<path>/iobroker.openweathermap/admin" npm run demo`
 (the admin folder of the unpacked npm package, `io-package.json` next to it).
 
+Frigate cameras with real pictures: `SMARTVIS_FRIGATE=http://<frigate>:5000 SMARTVIS_FRIGATE_CAMERAS=cockpit,inner npm run demo`.
+The demo server forwards the paths of frigate's web extension (`/frigate.0/<camera>/snapshot.jpg` and `stream.mjpeg`)
+to Frigate's API, as the extension does in web.
+
 ## Architecture
 
 ```

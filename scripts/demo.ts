@@ -5,6 +5,7 @@
  */
 import { setLanguage, toLanguage } from '../src/shared/i18n';
 import { readFileSync } from 'node:fs';
+import { deflateSync } from 'node:zlib';
 import { dirname, join } from 'node:path';
 import { buildDiagnosis } from '../src/lib/diagnosis';
 import { dwdTree, openweathermapTree } from '../src/lib/fixtures/weather';
@@ -720,8 +721,84 @@ eufy(`${homeBase}.arming.mode`, 1);
 eufy(`${homeBase}.events.alarm.triggered`, false);
 eufy(`${indoorCam}.arming.mode`, 63);
 
-/** Demo-Ereignisbild: Farbverlauf mit Kameraname (statt echter Aufnahmen) */
-function demoPicture(path: string): { data: Buffer; mimeType: string } | null {
+// Frigate mit echten Bildern: SMARTVIS_FRIGATE="http://<frigate>:5000" (Kameras: SMARTVIS_FRIGATE_CAMERAS="cockpit,inner").
+// Der Demo-Server reicht die Pfade der Web-Erweiterung von frigate an Frigate weiter, wie die Erweiterung in web.
+const frigateUrl = process.env.SMARTVIS_FRIGATE?.replace(/\/+$/, '');
+if (frigateUrl) {
+    objects['system.adapter.frigate.0'] = {
+        _id: 'system.adapter.frigate.0',
+        type: 'instance',
+        common: { name: 'frigate', enabled: true, mode: 'daemon', webExtension: 'build/lib/web.js' },
+        native: { webInstance: '*', route: '' },
+    } as unknown as Obj;
+    state('frigate.0.info.connection', 'indicator.connected', 'boolean', false, true);
+    for (const cam of (process.env.SMARTVIS_FRIGATE_CAMERAS || 'cockpit').split(',').map(s => s.trim())) {
+        folder(`frigate.0.${cam}`, 'device', `Camera ${cam}`);
+        state(`frigate.0.${cam}.motion`, 'indicator', 'boolean', false, false);
+        state(`frigate.0.${cam}.person`, 'value', 'number', false, 0);
+        state(`frigate.0.${cam}.person_snapshot`, 'text', 'string', false, null);
+        state(`frigate.0.${cam}.enabled_state`, 'switch', 'boolean', true, true);
+    }
+}
+
+/** HSL (0–360, 0–1, 0–1) als RGB 0–255 */
+function hslToRgb(h: number, s: number, l: number): [number, number, number] {
+    const a = s * Math.min(l, 1 - l);
+    const f = (n: number): number => {
+        const k = (n + h / 30) % 12;
+        return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))));
+    };
+    return [f(0), f(8), f(4)];
+}
+
+const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
+    let c = n;
+    for (let k = 0; k < 8; k++) {
+        c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    }
+    return c >>> 0;
+});
+
+function pngChunk(type: string, data: Buffer): Buffer {
+    const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);
+    let crc = 0xffffffff;
+    for (const b of body) {
+        crc = CRC_TABLE[(crc ^ b) & 0xff] ^ (crc >>> 8);
+    }
+    const len = Buffer.alloc(4);
+    len.writeUInt32BE(data.length);
+    const end = Buffer.alloc(4);
+    end.writeUInt32BE((crc ^ 0xffffffff) >>> 0);
+    return Buffer.concat([len, body, end]);
+}
+
+/** Farbverlauf als PNG (für die nativen Apps, die kein SVG als Bild laden) */
+function gradientPng(from: [number, number, number], to: [number, number, number], width = 320, height = 180): Buffer {
+    const raw = Buffer.alloc((width * 3 + 1) * height);
+    for (let y = 0; y < height; y++) {
+        const row = y * (width * 3 + 1);
+        for (let x = 0; x < width; x++) {
+            const t = (x / width + y / height) / 2;
+            for (let i = 0; i < 3; i++) {
+                raw[row + 1 + x * 3 + i] = Math.round(from[i] + (to[i] - from[i]) * t);
+            }
+        }
+    }
+    const header = Buffer.alloc(13);
+    header.writeUInt32BE(width, 0);
+    header.writeUInt32BE(height, 4);
+    header[8] = 8;
+    header[9] = 2;
+    return Buffer.concat([
+        Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+        pngChunk('IHDR', header),
+        pngChunk('IDAT', deflateSync(raw)),
+        pngChunk('IEND', Buffer.alloc(0)),
+    ]);
+}
+
+/** Demo-Ereignisbild: Farbverlauf mit Kameraname (statt echter Aufnahmen); ohne SVG im Accept-Kopf als PNG */
+function demoPicture(path: string, accept = ''): { data: Buffer; mimeType: string } | null {
     // Ereignisbild von eufy-next ".../<Kamera>/snapshot.jpg"
     const serial = /\/([^/]+)\/snapshot\.jpg$/.exec(path)?.[1];
     const id = Object.keys(objects).find(k => objects[k].type === 'device' && k === `eufy-next.0.${serial}`);
@@ -730,6 +807,12 @@ function demoPicture(path: string): { data: Buffer; mimeType: string } | null {
     }
     const camera = { name: typeof objects[id].common.name === 'string' ? objects[id].common.name : serial };
     const hue = [...camera.name].reduce((h, ch) => h + ch.charCodeAt(0), 0) % 360;
+    if (accept && !accept.includes('svg') && !accept.includes('*/*')) {
+        return {
+            data: gradientPng(hslToRgb(hue, 0.45, 0.55), hslToRgb((hue + 60) % 360, 0.4, 0.25)),
+            mimeType: 'image/png',
+        };
+    }
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${hue},45%,55%)"/><stop offset="1" stop-color="hsl(${(hue + 60) % 360},40%,25%)"/></linearGradient></defs><rect width="320" height="180" fill="url(#g)"/><text x="160" y="96" fill="rgba(255,255,255,.55)" font-family="sans-serif" font-size="22" text-anchor="middle">Demo-Bild ${camera.name}</text></svg>`;
     return { data: Buffer.from(svg), mimeType: 'image/svg+xml' };
 }
@@ -949,7 +1032,16 @@ const server = new DevServer(
         port: Number(process.env.PORT) || 8099,
         bind: '0.0.0.0',
         wwwDir: join(__dirname, '..', 'www'),
-        file: path => Promise.resolve(demoPicture(path)),
+        file: (path, accept) => Promise.resolve(demoPicture(path, accept)),
+        // Wie die Web-Erweiterung von frigate: aktuelles Bild (latest.jpg) und Livebild (MJPEG), Parameter wie height mit
+        proxy: frigateUrl
+            ? (pathname, search) => {
+                  const m = /^\/frigate\.0\/([\w-]+)\/(snapshot\.jpg|stream\.mjpeg)$/.exec(pathname);
+                  return m
+                      ? `${frigateUrl}/api/${m[1]}${m[2] === 'snapshot.jpg' ? '/latest.jpg' : ''}${search}`
+                      : undefined;
+              }
+            : undefined,
         adapterDirs: componentDirs,
         esmDir: dirname(require.resolve('@iobroker/web-components/esm/react-19.js')),
         // Socket-Ersatz für die Web-Components (in ioBroker bekommen sie den Socket von web)
