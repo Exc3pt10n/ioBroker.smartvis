@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "smartvis",
-        "version": "0.19.1",
+        "version": "0.19.2",
         "news": {
+            "0.19.2": {
+                "en": "Water, smoke and CO detectors show Alarm/OK, motion sensors Motion; rediscovery runs at the latest 5 minutes after the first object change (thanks to GermanBluefox)",
+                "de": "Wasser-, Rauch- und CO-Melder zeigen Alarm/in Ordnung, Bewegungsmelder Bewegung; Neu-Erkennung spätestens 5 Minuten nach der ersten Objektänderung (danke an GermanBluefox)",
+                "ru": "Датчики воды, дыма и CO показывают «Тревога/В норме», датчики движения — «Движение»; повторное обнаружение не позже чем через 5 минут после первого изменения объектов (спасибо GermanBluefox)",
+                "pt": "Detetores de água, fumo e CO mostram Alarme/OK, sensores de movimento Movimento; nova deteção no máximo 5 minutos após a primeira alteração de objetos (obrigado a GermanBluefox)",
+                "nl": "Water-, rook- en CO-melders tonen Alarm/OK, bewegingsmelders Beweging; herkenning uiterlijk 5 minuten na de eerste objectwijziging (dank aan GermanBluefox)",
+                "fr": "Les détecteurs d'eau, de fumée et de CO affichent Alarme/OK, les détecteurs de mouvement Mouvement ; nouvelle détection au plus tard 5 minutes après la première modification d'objet (merci à GermanBluefox)",
+                "it": "I rilevatori di acqua, fumo e CO mostrano Allarme/OK, i sensori di movimento Movimento; nuovo rilevamento al più tardi 5 minuti dopo la prima modifica degli oggetti (grazie a GermanBluefox)",
+                "es": "Los detectores de agua, humo y CO muestran Alarma/OK, los sensores de movimiento Movimiento; nueva detección como máximo 5 minutos después del primer cambio de objetos (gracias a GermanBluefox)",
+                "pl": "Czujniki wody, dymu i CO pokazują Alarm/OK, czujniki ruchu Ruch; ponowne wykrywanie najpóźniej 5 minut po pierwszej zmianie obiektów (dzięki GermanBluefox)",
+                "uk": "Датчики води, диму та CO показують «Тривога/Норма», датчики руху — «Рух»; повторне виявлення не пізніше ніж через 5 хвилин після першої зміни об'єктів (дякуємо GermanBluefox)",
+                "zh-cn": "水、烟雾和一氧化碳探测器显示“报警/正常”，运动传感器显示“有运动”；对象首次更改后最迟 5 分钟重新检测（感谢 GermanBluefox）"
+            },
             "0.19.1": {
                 "en": "Security fix: customizations from the app can no longer use IDs such as \"__proto__\" that changed internal objects of the adapter (e.g. hid all devices until restart)",
                 "de": "Sicherheitskorrektur: Anpassungen aus der App können keine Kennungen wie „__proto__“ mehr nutzen, die interne Objekte des Adapters veränderten (z. B. alle Geräte bis zum Neustart ausblendeten)",
@@ -80,19 +93,6 @@
                 "pl": "Obsługa adaptera philips-hue: lampy, pomieszczenia, strefy, sceny, inteligentne sceny i czujniki ruchu",
                 "uk": "Підтримка адаптера philips-hue: лампи, кімнати, зони, сцени, розумні сцени та датчики руху",
                 "zh-cn": "支持 philips-hue 适配器：灯具、房间、区域、场景、智能场景和运动传感器"
-            },
-            "0.17.1": {
-                "en": "Toshiba air conditioners: operating mode also works with toshiba-ac 0.2.0 and later (mode as number); missing translation in the climate functions",
-                "de": "Toshiba-Klimageräte: Betriebsart funktioniert auch mit toshiba-ac ab 0.2.0 (Betriebsart als Zahl); fehlende Übersetzung bei den Klima-Funktionen",
-                "ru": "Кондиционеры Toshiba: режим работы работает и с toshiba-ac 0.2.0 и новее (режим в виде числа); недостающий перевод в функциях климата",
-                "pt": "Ar condicionado Toshiba: o modo de funcionamento também funciona com toshiba-ac 0.2.0 ou superior (modo como número); tradução em falta nas funções de climatização",
-                "nl": "Toshiba-airco's: bedrijfsmodus werkt ook met toshiba-ac 0.2.0 en later (modus als getal); ontbrekende vertaling bij de klimaatfuncties",
-                "fr": "Climatiseurs Toshiba : le mode de fonctionnement marche aussi avec toshiba-ac 0.2.0 et plus (mode numérique) ; traduction manquante dans les fonctions de climatisation",
-                "it": "Climatizzatori Toshiba: la modalità di funzionamento funziona anche con toshiba-ac 0.2.0 e successivi (modalità numerica); traduzione mancante nelle funzioni del clima",
-                "es": "Aires acondicionados Toshiba: el modo de funcionamiento también funciona con toshiba-ac 0.2.0 o posterior (modo como número); traducción que faltaba en las funciones de climatización",
-                "pl": "Klimatyzatory Toshiba: tryb pracy działa także z toshiba-ac 0.2.0 i nowszym (tryb jako liczba); brakujące tłumaczenie w funkcjach klimatyzacji",
-                "uk": "Кондиціонери Toshiba: режим роботи працює і з toshiba-ac 0.2.0 та новіше (режим як число); відсутній переклад у функціях клімату",
-                "zh-cn": "东芝空调：运行模式也适用于 toshiba-ac 0.2.0 及更高版本（模式为数字）；补充了空调功能中缺失的翻译"
             }
         },
         "titleLang": {
