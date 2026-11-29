@@ -16,7 +16,7 @@ import {
 } from './lib/clientOverrides';
 import { applyEdit, applyOverrides } from './lib/overrides';
 import { SmartVisServer } from './lib/server';
-import { rediscoverDelayMs } from './lib/timers';
+import { Debounce, REDISCOVER_MAX_WAIT_MS, rediscoverDelayMs } from './lib/timers';
 import { WebComponentGateway } from './lib/webComponentGateway';
 import { componentFiles, parseManifest, type WcCatalogEntry } from './lib/webComponents';
 import { type SvLanguage, setLanguage, t, toLanguage } from './shared/i18n';
@@ -46,7 +46,10 @@ class SmartVis extends utils.Adapter {
     private saveQueue: Promise<void> = Promise.resolve();
     private states: Record<string, SvStateValue | null> = {};
     private subscribed = new Set<string>();
-    private rediscoverTimer?: ioBroker.Timeout;
+    /** Neu-Erkennung nach Objektänderungen: entprellt, aber spätestens nach REDISCOVER_MAX_WAIT_MS */
+    private readonly rediscover = new Debounce(this, () => {
+        this.runDiscovery().catch(e => this.log.error(`Discovery failed: ${(e as Error).message}`));
+    });
     /** Sprache der Oberfläche und der erzeugten Namen */
     private uiLanguage: SvLanguage = 'en';
     /** Web-Components anderer Adapter (nur wenn in der Instanz erlaubt) */
@@ -527,14 +530,7 @@ class SmartVis extends utils.Adapter {
         if (id.startsWith(`${this.namespace}.`) || (id.startsWith('system.') && !isInstanceConfig)) {
             return;
         }
-        if (this.rediscoverTimer) {
-            this.clearTimeout(this.rediscoverTimer);
-        }
-        const delay = rediscoverDelayMs(this.config.rediscoverDelay);
-        this.rediscoverTimer = this.setTimeout(() => {
-            this.rediscoverTimer = undefined;
-            this.runDiscovery().catch(e => this.log.error(`Discovery failed: ${(e as Error).message}`));
-        }, delay);
+        this.rediscover.trigger(rediscoverDelayMs(this.config.rediscoverDelay), REDISCOVER_MAX_WAIT_MS);
     }
 
     private onUnload(callback: () => void): void {
