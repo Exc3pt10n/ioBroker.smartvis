@@ -453,7 +453,7 @@ export const DE: Record<string, string> = {
     'no limit': 'keine Begrenzung',
     'no matching roles': 'keine passenden Rollen',
     'no picture': 'kein Bild',
-    'No motion': 'Keine Bewegung',
+    'No motion': 'keine Bewegung',
     'No picture yet': 'Noch kein Bild',
     'No picture yet: SmartVis saves a still image for the tile during the next livestream.':
         'Noch kein Bild: Beim nächsten Livestream speichert SmartVis ein Standbild für die Kachel.',
