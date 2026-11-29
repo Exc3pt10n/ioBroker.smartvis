@@ -25,7 +25,7 @@ export interface MessageAdapter {
         callback?: ioBroker.MessageCallback | ioBroker.MessageCallbackInfo,
     ): void;
     sendToUI(options: { clientId?: string; data: unknown }): Promise<void>;
-    log: Pick<ioBroker.Logger, 'debug'>;
+    log: Pick<ioBroker.Logger, 'debug' | 'warn'>;
 }
 
 /** Was js-controller beim Abo einer App übergibt (uiClientSubscribe) */
@@ -78,7 +78,8 @@ export class WebClients {
         if (!REQUESTS.has(obj.command)) {
             return false;
         }
-        void this.request(obj);
+        // Auch ein sofortiger Fehler (z. B. von sendTo) landet im Log statt als unbehandelte Ablehnung
+        this.request(obj).catch(e => this.adapter.log.warn(`Request "${obj.command}" failed: ${(e as Error).message}`));
         return true;
     }
 

@@ -22,6 +22,8 @@ function webApp(harness) {
     /** Pushes an diese Verbindung (model, states) */
     const pushes = [];
     const waiting = new Set();
+    /** Geheimnis der Sitzung aus dem Willkommen: Anpassungen gelten deren Endgerät */
+    let token;
     // Für Messageboxen meldet der Harness die Nachricht selbst (command, message, callback) statt eines States
     const onState = (id, msg) => {
         if (id !== `messagebox.${SENDER}` || !msg) {
@@ -63,7 +65,9 @@ function webApp(harness) {
             const until = Date.now() + 30000;
             for (;;) {
                 try {
-                    return await push('clientSubscribe', { type: 'smartvis', sid, data }, true, 5000);
+                    const welcome = await push('clientSubscribe', { type: 'smartvis', sid, data }, true, 5000);
+                    token = welcome?.token ?? token;
+                    return welcome;
                 } catch (e) {
                     if (Date.now() > until) {
                         throw e;
@@ -71,7 +75,8 @@ function webApp(harness) {
                 }
             }
         },
-        request: (command, message = {}) => push(command, message, true),
+        request: (command, message = {}) =>
+            push(command, command === 'edit' || command === 'client' ? { token, ...message } : message, true),
         /** Socket getrennt: web meldet das der Instanz */
         async close() {
             await push('clientUnsubscribe', { type: ['smartvis'], sid, reason: 'disconnect' }, false);
@@ -401,11 +406,11 @@ tests.integration(path.join(__dirname, '..'), {
                 const phoneModel = (await phone.subscribe({ clientId, name: 'Testgerät' })).model;
                 expect(phoneModel.client).to.include({ id: clientId, name: 'Testgerät' });
                 expect(phoneModel.rooms.map(r => r.name)).to.include('Werkstatt');
-                await phone.request('edit', { clientId, edit: { kind: 'deleteRoom', id: 'custom.werkstatt' } });
+                await phone.request('edit', { edit: { kind: 'deleteRoom', id: 'custom.werkstatt' } });
                 expect(phone.last('model').model.rooms.map(r => r.name)).to.not.include('Werkstatt');
 
                 // Zurücksetzen: dieses Gerät wieder ohne Anpassungen
-                await phone.request('client', { clientId, request: { action: 'reset' } });
+                await phone.request('client', { request: { action: 'reset' } });
                 expect(phone.last('model').model.rooms.map(r => r.name)).to.not.include('Vorhanden');
                 await phone.close();
 

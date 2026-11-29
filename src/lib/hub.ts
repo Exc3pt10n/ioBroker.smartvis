@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { t } from '../shared/i18n';
 import {
     PROTOCOL_VERSION,
@@ -33,6 +34,13 @@ export interface HubHandlers {
     history?(id: string, range: SvHistoryRange): Promise<[number, number][]>;
     /** Diagnose der letzten Erkennung */
     diagnose?(): SvDiagnosis;
+    /**
+     * Darf der Benutzer Anpassungen ändern, die nicht nur das eigene Endgerät betreffen (alle zurücksetzen, ein
+     * anderes Gerät entfernen, die gemeinsame Ausgangsbasis)? Ohne Prüfung: ja.
+     *
+     * @param user Benutzer der Verbindung; fehlt bei web < 9.1.13 oder js-controller < 7.2.5
+     */
+    mayManage?(user: string | undefined): Promise<boolean>;
     onClientCountChange?(count: number): void;
     log: ioBroker.Logger;
 }
@@ -43,6 +51,11 @@ export type Push = (msg: ServerMessage) => void;
 interface Session {
     clientId?: string;
     push: Push;
+    /**
+     * Geheimnis der Sitzung, nur in ihrem Willkommen: Anpassungen gelten dem Endgerät der Sitzung, zu der das Token
+     * gehört – nicht der clientId, die eine Anfrage nennt (die kennen alle Geräte aus der Geräteliste).
+     */
+    token: string;
 }
 
 export interface HubOptions {
@@ -86,7 +99,7 @@ export class SmartVisHub {
         const session = this.sessions.get(sid);
         if (session && session.clientId === clientId && hello.known) {
             session.push = push;
-            return welcome;
+            return { ...welcome, token: session.token };
         }
         if (clientId) {
             try {
@@ -96,12 +109,13 @@ export class SmartVisHub {
                 this.handlers.log.warn(`Client registration failed: ${(e as Error).message}`);
             }
         }
-        const isNew = !this.sessions.has(sid);
-        this.sessions.set(sid, { clientId, push });
+        const isNew = !session;
+        const token = session?.token ?? randomBytes(16).toString('hex');
+        this.sessions.set(sid, { clientId, push, token });
         if (isNew) {
             this.countChanged();
         }
-        return { ...welcome, model: this.handlers.getModel(clientId), states: this.handlers.getStates() };
+        return { ...welcome, token, model: this.handlers.getModel(clientId), states: this.handlers.getStates() };
     }
 
     /** Verbindung abmelden; true, wenn sie angemeldet war */
@@ -137,14 +151,17 @@ export class SmartVisHub {
                     if (!this.handlers.edit) {
                         throw new Error(t('Editing is not available'));
                     }
-                    await this.handlers.edit(clientIdOf(req), req.edit);
+                    await this.handlers.edit(await this.editor(req, user, false), req.edit);
                     return {};
-                case 'client':
+                case 'client': {
                     if (!this.handlers.client) {
                         throw new Error(t('Editing is not available'));
                     }
-                    await this.handlers.client(clientIdOf(req), req.request);
+                    const action = (req.request as { action?: unknown } | undefined)?.action;
+                    const others = action === 'resetAll' || action === 'remove';
+                    await this.handlers.client(await this.editor(req, user, others), req.request);
                     return {};
+                }
                 case 'history':
                     if (!this.handlers.history) {
                         throw new Error(t('History is not available'));
@@ -208,13 +225,31 @@ export class SmartVisHub {
         }
     }
 
+    /**
+     * Endgerät der Sitzung, zu der das Token der Anfrage gehört. Was nicht nur dieses Gerät betrifft (others oder
+     * ein Gerät ohne Kennung = gemeinsame Ausgangsbasis), nur mit dem Recht dazu.
+     */
+    private async editor(
+        req: { token?: unknown },
+        user: string | undefined,
+        others: boolean,
+    ): Promise<string | undefined> {
+        const session =
+            typeof req.token === 'string' && req.token
+                ? [...this.sessions.values()].find(s => s.token === req.token)
+                : undefined;
+        if (!session) {
+            throw new Error(t('The connection was renewed, please try again'));
+        }
+        if ((others || !session.clientId) && this.handlers.mayManage && !(await this.handlers.mayManage(user))) {
+            throw new Error(t('Only administrators may change the customizations of other devices'));
+        }
+        return session.clientId;
+    }
+
     private countChanged(): void {
         this.handlers.onClientCountChange?.(this.sessions.size);
     }
-}
-
-function clientIdOf(req: { clientId?: unknown }): string | undefined {
-    return isClientId(req.clientId) ? req.clientId : undefined;
 }
 
 function deliver(session: Session, msg: ServerMessage, log: ioBroker.Logger): void {

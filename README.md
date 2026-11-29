@@ -31,7 +31,7 @@ SmartVis detects devices and rooms automatically and shows them as an installabl
 - **Further device adapters** with corrected roles and readable names: `shelly`, `sonoff` (Tasmota), `tuya`, `fritzdect`, `zigbee`, `zigbee2mqtt`, `deconz`, `alexa2`, `hue`, `hue-v2`, `philips-hue` (lights, rooms, zones, scenes, smart scenes and motion sensors)
 - **Edit mode** (✎): rename, move to another or a new room, hide, mark as favourite, arrange tiles, rooms and sections by drag & drop; customisations **per end device** (phone and tablet can look different), stored in the ioBroker file storage (`smartvis.0/overrides.json`, part of backups); can be disabled in the instance settings
 - **Cards from other adapters** (optional, off by default): charts, maps, calendars and more as [web components](https://github.com/ioBroker/web-components) of other adapters (e.g. `echarts`, `openweathermap`, `dwd`, `fullcalendar`) on the home page – added, configured and sized (width and height) in edit mode
-- Runs in the ioBroker **web adapter** (`/smartvis/`): login, HTTPS and user rights come from the web instance; the app only receives detected states and may only write to released states
+- Runs in the ioBroker **web adapter** (`/smartvis/`): login and HTTPS come from the web instance; the app only receives detected states and may only write to released states
 - Responsive: bottom navigation on phones, sidebar from tablet size, light/dark mode automatically
 
 ## Installation
@@ -42,11 +42,11 @@ With more than one SmartVis instance, choose it with `?instance=`: `/smartvis/?i
 
 Requirements: js-controller ≥ 6.0.11, Admin ≥ 7.6.20, web ≥ 7.0.3, Node.js ≥ 22.
 
-**Login and rights** are those of the web instance: enable authentication (and HTTPS) there if SmartVis is reachable from outside the home network. The user needs the right to send messages to instances (`sendto`). With web ≥ 9.1.13 and js-controller ≥ 7.2.5, switching uses the rights of the logged-in user; with older versions SmartVis writes with its own rights. Without login in web, anyone in the network can use SmartVis – use it only in your home network or via VPN. Edit mode can be disabled in the instance settings.
+**Login and rights** are those of the web instance: enable authentication (and HTTPS) there if SmartVis is reachable from outside the home network. The user needs the right to send messages to instances (`sendto`). With web ≥ 9.1.13 and js-controller ≥ 7.2.5, switching uses the rights of the logged-in user; with older versions SmartVis writes with its own rights and says so in its log at start. Every end device changes only its own customizations; resetting those of all devices or removing another device needs an administrator. Without login in web, anyone in the network can use SmartVis – use it only in your home network or via VPN. Edit mode can be disabled in the instance settings.
 
 ### Cards from other adapters (web components)
 
-Adapters can bring their own cards as web components (listed in `common.webComponents` of their `io-package.json`). After enabling *Allow web components of other adapters* in the instance settings, choose *Edit* → *+ Add card from another adapter* on the home page, pick a component and fill in its settings.
+Adapters can bring their own cards as web components (listed in `common.webComponents` of their `io-package.json`). After enabling *Allow web components of other adapters* in the instance settings, choose *Edit* → *+ Add card from another adapter* on the home page, pick a component and fill in its settings. Components built with React (e.g. openweathermap) need web ≥ 9.2.0.
 
 The code of such a card comes from the other adapter and runs in the app. It gets the socket of web and with it the rights of the logged-in web user – SmartVis does not check its requests. Keep the option off if you do not need it, and enable authentication in web if others can open SmartVis.
 
@@ -73,10 +73,12 @@ See [DEVELOPMENT.md](DEVELOPMENT.md).
 
 ### 0.20.0 (2026-11-28)
 
-- (Exc3pt10n) **Breaking:** SmartVis now runs in the ioBroker web adapter at `http://<iobroker>:<web port>/smartvis/` instead of its own web server on port 8099; the settings "IP address" and "Port" are gone. Login, HTTPS and user rights come from the web instance, the app connects through the socket of web (requires web ≥ 7.0.3). Bookmarks and apps on the home screen must be created again with the new address
+- (Exc3pt10n) **Breaking:** SmartVis now runs in the ioBroker web adapter at `http://<iobroker>:<web port>/smartvis/` instead of its own web server on port 8099; the settings "IP address" and "Port" are gone. Login and HTTPS come from the web instance, the app connects through the socket of web (requires web ≥ 7.0.3). Bookmarks and apps on the home screen must be created again with the new address
 - (Exc3pt10n) **Breaking:** end devices register anew with the new address (the browser stores the device ID per address); take over previous customisations under *More → Customizations → Copy from*
-- (Exc3pt10n) With web ≥ 9.1.13 and js-controller ≥ 7.2.5, switching is done with the rights of the logged-in web user
-- (Exc3pt10n) Cards from other adapters get the socket of web and with it the rights of the logged-in web user; their files come from web (`/adapter/<name>/`, `/lib/esm/`)
+- (Exc3pt10n) With web ≥ 9.1.13 and js-controller ≥ 7.2.5, switching is done with the rights of the logged-in web user; with older versions SmartVis writes with its own rights as before and says so in its log at start
+- (Exc3pt10n) Customizations: every end device changes only its own (bound to its connection, not to the device ID in the request); resetting the customizations of all devices or removing another device needs an administrator
+- (Exc3pt10n) If the first detection of the devices fails, the app shows an error instead of waiting forever; SmartVis tries again after a minute
+- (Exc3pt10n) Cards from other adapters get the socket of web and with it the rights of the logged-in web user; their files come from web (`/adapter/<name>/`, `/lib/esm/`; components built with React need web ≥ 9.2.0)
 - (Exc3pt10n) Camera pictures are loaded directly from the file storage via web; several SmartVis instances can be opened with `/smartvis/?instance=N`
 - (Exc3pt10n) SmartVis appears as a tile on the start page of web
 

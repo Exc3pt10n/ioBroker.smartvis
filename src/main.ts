@@ -15,6 +15,7 @@ import {
 } from './lib/clientOverrides';
 import { applyEdit, applyOverrides } from './lib/overrides';
 import { SmartVisHub } from './lib/hub';
+import { requirementWarnings } from './lib/requirements';
 import { Debounce, REDISCOVER_MAX_WAIT_MS, rediscoverDelayMs } from './lib/timers';
 import { type SubscribeInfo, WebClients } from './lib/webClients';
 import { componentFiles, parseManifest } from './lib/webComponents';
@@ -97,6 +98,7 @@ class SmartVis extends utils.Adapter {
                     }
                     return buildDiagnosis(this.discovery, this.uiLanguage);
                 },
+                mayManage: user => this.isAdministrator(user),
                 onClientCountChange: count =>
                     void this.setState('info.clients', count, true).catch(e =>
                         this.log.warn(`Client count could not be set: ${(e as Error).message}`),
@@ -129,7 +131,14 @@ class SmartVis extends utils.Adapter {
             this,
         );
         await this.snapshots.load();
-        await this.runDiscovery();
+        try {
+            await this.runDiscovery();
+        } catch (e) {
+            // Die Apps bekommen eine Fehlermeldung statt ewig zu warten; Objektänderungen versuchen es auch neu
+            this.log.error(`Discovery failed: ${(e as Error).message} - next try in 1 minute`);
+            this.rediscover.trigger(60_000, REDISCOVER_MAX_WAIT_MS);
+        }
+        await this.checkRequirements();
 
         this.markStarted();
         this.log.info(
@@ -428,7 +437,38 @@ class SmartVis extends utils.Adapter {
     /** Neue App über den Socket von web; vor der ersten Erkennung wartet sie */
     private async onClientSubscribe(info: SubscribeInfo): Promise<SvSubscribeAnswer> {
         await this.started;
+        if (!this.discovery) {
+            return { accepted: false, error: t('The detection of the devices failed, see the log of the instance') };
+        }
         return this.webClients ? this.webClients.subscribe(info) : { accepted: false, error: 'SmartVis is not ready' };
+    }
+
+    /**
+     * Darf der Benutzer die Anpassungen anderer Endgeräte ändern: nur Administratoren. Ohne Benutzer (web < 9.1.13
+     * oder js-controller < 7.2.5) gibt es nichts zu prüfen – wie vor 0.20; das Log weist beim Start darauf hin.
+     */
+    private async isAdministrator(user: string | undefined): Promise<boolean> {
+        if (!user || user === 'system.user.admin') {
+            return true;
+        }
+        const group = await this.getForeignObjectAsync('system.group.administrator');
+        const members = (group?.common as { members?: unknown } | undefined)?.members;
+        return Array.isArray(members) && members.includes(user);
+    }
+
+    /** web und js-controller zu alt für Benutzerrechte bzw. React-Web-Components: Hinweis im Log */
+    private async checkRequirements(): Promise<void> {
+        try {
+            const instances = await this.getForeignObjectsAsync('system.adapter.web.*', 'instance');
+            const webs = Object.values(instances)
+                .filter(o => /^system\.adapter\.web\.\d+$/.test(o._id) && o.common.enabled)
+                .map(o => ({ id: o._id.replace('system.adapter.', ''), version: o.common.version }));
+            const host = await this.getForeignObjectAsync(`system.host.${this.host}`);
+            const controller = (host?.common as { installedVersion?: string } | undefined)?.installedVersion;
+            requirementWarnings(webs, controller, this.config.webComponents === true).forEach(w => this.log.warn(w));
+        } catch (e) {
+            this.log.debug(`Versions of web and js-controller unknown: ${(e as Error).message}`);
+        }
     }
 
     /** Anfragen der App über den web-Adapter; vor der ersten Erkennung warten sie */
@@ -437,6 +477,13 @@ class SmartVis extends utils.Adapter {
             return;
         }
         void this.started.then(() => {
+            if (!this.discovery) {
+                if (obj.callback) {
+                    const error = t('The detection of the devices failed, see the log of the instance');
+                    this.sendTo(obj.from, obj.command, { error }, obj.callback);
+                }
+                return;
+            }
             if (!this.webClients?.handle(obj) && obj.callback) {
                 this.sendTo(obj.from, obj.command, { error: `Unknown command "${obj.command}"` }, obj.callback);
             }

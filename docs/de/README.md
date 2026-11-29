@@ -93,7 +93,7 @@ Bei mehreren SmartVis-Instanzen wählt `?instance=` die Instanz: `/smartvis/?ins
 
 Voraussetzungen: js-controller ≥ 6.0.11, Admin ≥ 7.6.20, web ≥ 7.0.3, Node.js ≥ 22.
 
-**Anmeldung und Rechte** sind die der web-Instanz: Ist SmartVis von außerhalb des Heimnetzes erreichbar, dort die Authentifizierung (und HTTPS) einschalten. Der Benutzer braucht das Recht, Nachrichten an Instanzen zu senden (`sendto`). Ab web 9.1.13 und js-controller 7.2.5 schaltet SmartVis mit den Rechten des angemeldeten Benutzers, mit älteren Versionen mit seinen eigenen. Ohne Anmeldung in web kann jeder im Netzwerk SmartVis bedienen – dann nur im Heimnetz oder über VPN nutzen.
+**Anmeldung und Rechte** sind die der web-Instanz: Ist SmartVis von außerhalb des Heimnetzes erreichbar, dort die Authentifizierung (und HTTPS) einschalten. Der Benutzer braucht das Recht, Nachrichten an Instanzen zu senden (`sendto`). Ab web 9.1.13 und js-controller 7.2.5 schaltet SmartVis mit den Rechten des angemeldeten Benutzers, mit älteren Versionen mit seinen eigenen – darauf weist es beim Start im Log hin. Jedes Endgerät ändert nur seine eigenen Anpassungen; die aller Geräte zurücksetzen oder ein anderes Gerät entfernen dürfen nur Administratoren. Ohne Anmeldung in web kann jeder im Netzwerk SmartVis bedienen – dann nur im Heimnetz oder über VPN nutzen.
 
 **Umstieg von Version 0.19 und älter:** Früher lief SmartVis mit eigenem Webserver auf Port 8099. Lesezeichen und die App auf dem Startbildschirm unter der neuen Adresse neu anlegen. Der Browser speichert die Gerätekennung je Adresse, deshalb melden sich die Endgeräte neu an; ihre bisherigen Anpassungen lassen sich unter *Mehr → Anpassungen → Übernehmen von* übernehmen.
 
@@ -114,6 +114,8 @@ Adapter können eigene Karten als Web-Components mitbringen (in ihrer `io-packag
 1. In den Instanz-Einstellungen von SmartVis *Web-Components anderer Adapter erlauben* einschalten.
 2. In der App auf der Startseite *Bearbeiten* (✎) → *+ Karte aus einem anderen Adapter hinzufügen*, Komponente wählen und ihre Einstellungen ausfüllen; Datenpunkte lassen sich nach ID oder Name suchen.
 3. Überschrift, Höhe (⚙ an der Karte) und auf dem Desktop die Breite (⅓, ½, ⅔, ganz) lassen sich jederzeit ändern; Karten werden wie die anderen Bereiche verschoben und ausgeblendet – je Endgerät.
+
+Komponenten auf Basis von React (z. B. openweathermap) brauchen web ab 9.2.0.
 
 Der Code einer solchen Karte stammt aus dem anderen Adapter und läuft in der App. Sie bekommt den Socket von web und damit die Rechte des angemeldeten web-Benutzers – SmartVis prüft ihre Anfragen nicht selbst. Die Einstellung also nur einschalten, wenn sie gebraucht wird, und in web die Anmeldung aktivieren, wenn andere SmartVis öffnen können.
 

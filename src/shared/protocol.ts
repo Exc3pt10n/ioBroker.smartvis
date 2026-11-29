@@ -803,6 +803,8 @@ export interface SvWelcome {
     version: string;
     /** Frist für Lebenszeichen in ms: kommt in dieser Zeit keines, beendet js-controller die Sitzung */
     heartbeat?: number;
+    /** Geheimnis der Sitzung: kommt bei Anpassungen (edit, client) mit, damit sie diesem Endgerät gelten */
+    token?: string;
     /** Fehlen bei einem Lebenszeichen einer bekannten Sitzung */
     model?: SvModel;
     states?: Record<string, SvStateValue | null>;
@@ -818,9 +820,10 @@ export type ServerMessage =
 /** Anfragen App → Adapter; jede bekommt eine SvReply */
 export type SvRequest =
     | { t: 'set'; id: string; val: ioBrokerValue }
-    | { t: 'edit'; clientId?: string; edit: SvEdit }
+    /** token: aus dem Willkommen der Sitzung; die Änderung gilt deren Endgerät */
+    | { t: 'edit'; token?: string; edit: SvEdit }
     /** Verwaltung der Endgeräte-Anpassungen */
-    | { t: 'client'; clientId?: string; request: SvClientAction }
+    | { t: 'client'; token?: string; request: SvClientAction }
     | { t: 'history'; id: string; range: SvHistoryRange }
     /** Diagnose der Erkennung (Mehr → Erkennung) */
     | { t: 'diagnose' };

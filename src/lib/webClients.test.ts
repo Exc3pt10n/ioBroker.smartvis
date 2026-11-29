@@ -33,7 +33,7 @@ function setup(registered = (_clientId: string): boolean => true): {
             ui.push(options);
             return Promise.resolve();
         },
-        log: { debug: () => undefined },
+        log: { debug: () => undefined, warn: () => undefined },
     };
     const hub = new SmartVisHub(
         { version: '1.2.3', batchMs: 0 },

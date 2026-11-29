@@ -3,6 +3,11 @@ export const DE: Record<string, string> = {
     'Livestream active': 'Livestream aktiv',
     'Livestream error': 'Livestream-Fehler',
     'The livestream did not start': 'Der Livestream ist nicht gestartet',
+    'The connection was renewed, please try again': 'Die Verbindung wurde erneuert, bitte noch einmal versuchen',
+    'Only administrators may change the customizations of other devices':
+        'Nur Administratoren dürfen die Anpassungen anderer Geräte ändern',
+    'The detection of the devices failed, see the log of the instance':
+        'Die Erkennung der Geräte ist fehlgeschlagen, siehe Log der Instanz',
     'The camera did not deliver a stream. Battery cameras sometimes do not wake up, or the stream is already running in the eufy app. Details are in the log of the camera adapter.':
         'Die Kamera hat keinen Stream geliefert. Akku-Kameras wachen manchmal nicht auf, oder der Stream läuft schon in der eufy-App. Einzelheiten stehen im Log des Kamera-Adapters.',
     'Try again': 'Erneut versuchen',

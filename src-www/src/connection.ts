@@ -417,11 +417,15 @@ class Connection {
     private listeners = new Set<() => void>();
     private snapshot: Snapshot = { status: 'connecting', states: {} };
     private readonly link: Link;
+    /** Geheimnis der Sitzung aus dem Willkommen, für Anpassungen */
+    private token?: string;
 
     constructor() {
         const events: LinkEvents = {
             status: status => this.update({ status }),
             welcome: welcome => {
+                // Gilt für Anpassungen dieser Sitzung; ein Lebenszeichen bringt dasselbe oder keins
+                this.token = welcome.token ?? this.token;
                 if (welcome.model) {
                     // Vor dem Neuzeichnen: alle Texte erscheinen gleich in der Sprache des Adapters
                     applyLanguage(welcome.model.language);
@@ -487,13 +491,13 @@ class Connection {
     /** Anpassung aus dem Bearbeiten-Modus senden; der Adapter schickt danach das neue Model */
     edit(edit: SvEdit): void {
         this.update({ lastError: undefined });
-        this.run({ t: 'edit', clientId: getClientId(), edit });
+        this.run({ t: 'edit', token: this.token, edit });
     }
 
     /** Anpassungen der Endgeräte verwalten (zurücksetzen, übernehmen, umbenennen …) */
     client(request: SvClientAction): void {
         this.update({ lastError: undefined });
-        this.run({ t: 'client', clientId: getClientId(), request });
+        this.run({ t: 'client', token: this.token, request });
     }
 
     /** Wert nur lokal anzeigen (z. B. gespiegelte States), bis die echte Bestätigung kommt */
