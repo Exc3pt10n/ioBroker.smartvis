@@ -1,6 +1,6 @@
 import { locale, t, tn } from '../../../src/shared/i18n';
 import { useState } from 'react';
-import type { SvDevice, SvStateRef, SvWebComponent, SvWidget } from '../../../src/shared/protocol';
+import type { SvDevice, SvStateRef } from '../../../src/shared/protocol';
 import { connection, useConnection } from '../connection';
 import {
     formatValue,
@@ -13,16 +13,19 @@ import {
     valueState,
     warnings,
 } from '../device';
-import { formatPower, kwh, num, snapshot, wallboxSnapshot } from '../energy';
+import { formatPower, kwh, minutes, snapshot, wallboxSnapshot } from '../energy';
 import { autoStateInfo } from '../shutters';
 import { DeviceTile, acSummary, mediaSummary } from '../components/DeviceTile';
 import { StatusCard } from '../components/StatusCard';
 import { showToast } from '../components/Toast';
-import { useOpenDetail } from '../detail';
+import { useAddTile, useOpenDetail } from '../detail';
 import { SortableGrid } from '../components/SortableGrid';
 import { CustomSections, type SectionDef } from '../components/CustomSections';
 import { EditBanner, EditButton, EditTip } from '../components/EditButton';
-import { favorites, useEditing, visibleDevices } from '../editing';
+import { favoriteItems, isTile, useEditing, visibleDevices } from '../editing';
+import { deviceTileSize } from '../tileSizes';
+import { WebComponentTile } from '../components/WebComponentTile';
+import { AddTileButton } from './TileSheets';
 import { WarningsCard, WeatherCard } from '../components/WeatherCard';
 import { Icon, iconForType } from '../components/Icon';
 import { CameraSheet, RecentDetectionsCard } from '../components/Cameras';
@@ -36,7 +39,6 @@ import { DASHBOARD_QUERY, useMediaQuery } from '../media';
 import { motionAllowed } from '../motion';
 import { lowBatteries, onlyBatteryWarning } from '../battery';
 import { BatteryList } from '../components/BatteryList';
-import { AddWidgetSheet, WidgetSettingsSheet, componentOf, widgetSections } from '../components/Widgets';
 
 const LIGHT_TYPES = ['light', 'dimmer', 'ct', 'hue', 'rgb', 'rgbSingle', 'rgbwSingle', 'cie'];
 const OPENING_TYPES = ['window', 'windowTilt', 'door'];
@@ -81,24 +83,20 @@ let kpisExpanded = false;
 export function HomeView({ onNavigate }: { onNavigate: (path: string) => void }): React.JSX.Element {
     const { model, states } = useConnection();
     const { editing } = useEditing();
+    const addTile = useAddTile();
     const dashboard = useMediaQuery(DASHBOARD_QUERY);
     const phone = useMediaQuery('(max-width: 899px)');
     const now = useNow(30_000);
     const [showAllKpis, setShowAllKpis] = useState(kpisExpanded);
     // Kamera-Ansicht aus "Gerade erkannt": hier statt in der Karte, damit sie offen bleibt, wenn die Karte verschwindet
     const [openCamera, setOpenCamera] = useState<string | undefined>();
-    // Karten mit Web-Components: Auswahl einer neuen bzw. Einstellungen einer Karte
-    const [addingWidget, setAddingWidget] = useState(false);
-    const [widgetSheet, setWidgetSheet] = useState<
-        { widget?: SvWidget; component: SvWebComponent | undefined } | undefined
-    >();
     if (!model) {
         return <p className="empty">{t('Loading devices …')}</p>;
     }
     const roomName = (id: string | null): string | undefined => model.rooms.find(r => r.id === id)?.name;
     // Statuslisten zeigen nie ausgeblendete Geräte
     const devices = visibleDevices(model, false);
-    const favs = favorites(model, editing);
+    const favs = favoriteItems(model, editing);
 
     // Medien, die gerade abspielen (z. B. Echos)
     const playing = devices.filter(
@@ -387,7 +385,7 @@ export function HomeView({ onNavigate }: { onNavigate: (path: string) => void })
                         </div>
                         <FlowStatus
                             flow={energy}
-                            remainingMin={num(model.energy[0]?.battery?.remaining, states)}
+                            remainingMin={minutes(model.energy[0]?.battery?.remaining, states)}
                         />
                         <EnergyFlow flow={energy} />
                     </section>
@@ -416,25 +414,40 @@ export function HomeView({ onNavigate }: { onNavigate: (path: string) => void })
             node:
                 favs.length || editing ? (
                     <section>
-                        <h2 className="subtitle">⭐ Favoriten</h2>
-                        {favs.length ? (
+                        <h2 className="subtitle">⭐ {t('Favorites')}</h2>
+                        {favs.length === 0 && (
+                            <p className="hint hint--static">
+                                {t('No favorites yet – open a device and mark it with ☆.')}
+                            </p>
+                        )}
+                        {(favs.length > 0 || editing) && (
                             <SortableGrid
                                 items={favs}
                                 getId={d => d.id}
                                 kind="favoriteOrder"
-                                render={(d, ids) => (
-                                    <DeviceTile
-                                        key={d.id}
-                                        device={d}
-                                        showRoom={roomName(d.roomId)}
-                                        reorder={{ ids, kind: 'favoriteOrder' }}
-                                    />
-                                )}
+                                tileSize={item => (isTile(item) ? item.size : deviceTileSize(item))}
+                                render={(item, ids) =>
+                                    isTile(item) ? (
+                                        <WebComponentTile
+                                            key={item.id}
+                                            tile={item}
+                                            reorder={{ ids, kind: 'favoriteOrder' }}
+                                        />
+                                    ) : (
+                                        <DeviceTile
+                                            key={item.id}
+                                            device={item}
+                                            showRoom={roomName(item.roomId)}
+                                            reorder={{ ids, kind: 'favoriteOrder' }}
+                                        />
+                                    )
+                                }
+                                after={
+                                    editing && model.webComponents ? (
+                                        <AddTileButton onClick={() => addTile({})} />
+                                    ) : undefined
+                                }
                             />
-                        ) : (
-                            <p className="hint hint--static">
-                                {t('No favorites yet – open a device and mark it with ☆.')}
-                            </p>
                         )}
                     </section>
                 ) : null,
@@ -538,13 +551,15 @@ export function HomeView({ onNavigate }: { onNavigate: (path: string) => void })
         keys.flatMap(k => list.filter(x => x.key === k || (k === 'forecast' && x.key.startsWith('forecast-'))));
     const allSections = [...overviewSections, ...mainSections];
     const overviewOrdered = pick(allSections, ['detections', 'weather', 'energy', 'forecast']);
-    const widgets = widgetSections(model, editing, widget =>
-        setWidgetSheet({ widget, component: componentOf(model, widget) }),
-    );
-    const mainOrdered = [
-        ...pick(allSections, ['favorites', 'open', 'lights', 'climate', 'playing', 'problems', 'batteries']),
-        ...widgets,
-    ];
+    const mainOrdered = pick(allSections, [
+        'favorites',
+        'open',
+        'lights',
+        'climate',
+        'playing',
+        'problems',
+        'batteries',
+    ]);
     // Standardbreiten im Desktop-Raster: Übersichtskarten und kurze Listen je ein Drittel
     const thirds = new Set([
         'weather',
@@ -570,7 +585,7 @@ export function HomeView({ onNavigate }: { onNavigate: (path: string) => void })
         'problems',
         'batteries',
     ];
-    const deskBuiltIn: SectionDef[] = [...overviewSections, ...mainSections]
+    const deskSections: SectionDef[] = [...overviewSections, ...mainSections]
         .map(sec => ({
             ...sec,
             width: thirds.has(sec.key) || sec.key.startsWith('forecast-') ? ('third' as const) : ('full' as const),
@@ -580,16 +595,6 @@ export function HomeView({ onNavigate }: { onNavigate: (path: string) => void })
                 deskOrder.indexOf(x.key.startsWith('forecast-') ? 'forecast' : x.key) -
                 deskOrder.indexOf(y.key.startsWith('forecast-') ? 'forecast' : y.key),
         );
-    const deskSections: SectionDef[] = [...deskBuiltIn, ...widgets];
-    const addWidget = editing && model.editable && model.webComponents && (
-        <button
-            type="button"
-            className="linkbtn home__addcard"
-            onClick={() => setAddingWidget(true)}
-        >
-            {t('+ Add card from another adapter')}
-        </button>
-    );
     const allQuiet =
         !editing && lightsOn.length + climateOn.length + open.length + problems.length + weakBatteries.length === 0;
 
@@ -671,7 +676,6 @@ export function HomeView({ onNavigate }: { onNavigate: (path: string) => void })
                         className="csecs home__desk"
                         sections={deskSections}
                     />
-                    {addWidget}
                     {allQuiet && <p className="empty">{t('All quiet – no lights on, everything closed.')}</p>}
                     {hint}
                 </div>
@@ -690,21 +694,12 @@ export function HomeView({ onNavigate }: { onNavigate: (path: string) => void })
                             className="csecs home__sections"
                             sections={mainOrdered}
                         />
-                        {addWidget}
                         {allQuiet && <p className="empty">{t('All quiet – no lights on, everything closed.')}</p>}
                     </div>
                     <div className="home__hint">{hint}</div>
                 </div>
             )}
             {cameraSheet}
-            {addingWidget && <AddWidgetSheet onClose={() => setAddingWidget(false)} />}
-            {widgetSheet && (
-                <WidgetSettingsSheet
-                    widget={widgetSheet.widget}
-                    component={widgetSheet.component}
-                    onClose={() => setWidgetSheet(undefined)}
-                />
-            )}
         </>
     );
 }

@@ -5,7 +5,8 @@
  */
 import { setLanguage, toLanguage } from '../src/shared/i18n';
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { deflateSync } from 'node:zlib';
+import { dirname, join } from 'node:path';
 import { buildDiagnosis } from '../src/lib/diagnosis';
 import { dwdTree, openweathermapTree } from '../src/lib/fixtures/weather';
 import { eufyNextTree } from '../src/lib/fixtures/eufyNext';
@@ -20,10 +21,9 @@ import {
     registerClient,
     withOverrides,
 } from '../src/lib/clientOverrides';
-import { SmartVisServer } from '../src/lib/server';
+import { SmartVisHub } from '../src/lib/hub';
 import { nodeTimers } from '../src/lib/timers';
-import { WebComponentGateway } from '../src/lib/webComponentGateway';
-import { componentFiles, parseManifest } from '../src/lib/webComponents';
+import { DevServer } from './devServer';
 import type { SvModel, SvStateValue } from '../src/shared/protocol';
 
 type Obj = ioBroker.Object;
@@ -281,7 +281,7 @@ function simulateShutterControl(id: string, val: SvStateValue['val']): void {
         states[sid] = { val: v, ack: true, ts: Date.now() };
         // Wird erst nach dem Serverstart aufgerufen
         // eslint-disable-next-line @typescript-eslint/no-use-before-define
-        server.queueState(sid, states[sid]);
+        hub.queueState(sid, states[sid]);
     };
     const player = /^(alexa2\.0\.Echo-Devices\.[^.]+\.Player)\.control(Play|Pause)$/.exec(id);
     if (player && val === true) {
@@ -721,8 +721,84 @@ eufy(`${homeBase}.arming.mode`, 1);
 eufy(`${homeBase}.events.alarm.triggered`, false);
 eufy(`${indoorCam}.arming.mode`, 63);
 
-/** Demo-Ereignisbild: Farbverlauf mit Kameraname (statt echter Aufnahmen) */
-function demoPicture(path: string): { data: Buffer; mimeType: string } | null {
+// Frigate mit echten Bildern: SMARTVIS_FRIGATE="http://<frigate>:5000" (Kameras: SMARTVIS_FRIGATE_CAMERAS="cockpit,inner").
+// Der Demo-Server reicht die Pfade der Web-Erweiterung von frigate an Frigate weiter, wie die Erweiterung in web.
+const frigateUrl = process.env.SMARTVIS_FRIGATE?.replace(/\/+$/, '');
+if (frigateUrl) {
+    objects['system.adapter.frigate.0'] = {
+        _id: 'system.adapter.frigate.0',
+        type: 'instance',
+        common: { name: 'frigate', enabled: true, mode: 'daemon', webExtension: 'build/lib/web.js' },
+        native: { webInstance: '*', route: '' },
+    } as unknown as Obj;
+    state('frigate.0.info.connection', 'indicator.connected', 'boolean', false, true);
+    for (const cam of (process.env.SMARTVIS_FRIGATE_CAMERAS || 'cockpit').split(',').map(s => s.trim())) {
+        folder(`frigate.0.${cam}`, 'device', `Camera ${cam}`);
+        state(`frigate.0.${cam}.motion`, 'indicator', 'boolean', false, false);
+        state(`frigate.0.${cam}.person`, 'value', 'number', false, 0);
+        state(`frigate.0.${cam}.person_snapshot`, 'text', 'string', false, null);
+        state(`frigate.0.${cam}.enabled_state`, 'switch', 'boolean', true, true);
+    }
+}
+
+/** HSL (0–360, 0–1, 0–1) als RGB 0–255 */
+function hslToRgb(h: number, s: number, l: number): [number, number, number] {
+    const a = s * Math.min(l, 1 - l);
+    const f = (n: number): number => {
+        const k = (n + h / 30) % 12;
+        return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))));
+    };
+    return [f(0), f(8), f(4)];
+}
+
+const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
+    let c = n;
+    for (let k = 0; k < 8; k++) {
+        c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    }
+    return c >>> 0;
+});
+
+function pngChunk(type: string, data: Buffer): Buffer {
+    const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);
+    let crc = 0xffffffff;
+    for (const b of body) {
+        crc = CRC_TABLE[(crc ^ b) & 0xff] ^ (crc >>> 8);
+    }
+    const len = Buffer.alloc(4);
+    len.writeUInt32BE(data.length);
+    const end = Buffer.alloc(4);
+    end.writeUInt32BE((crc ^ 0xffffffff) >>> 0);
+    return Buffer.concat([len, body, end]);
+}
+
+/** Farbverlauf als PNG (für die nativen Apps, die kein SVG als Bild laden) */
+function gradientPng(from: [number, number, number], to: [number, number, number], width = 320, height = 180): Buffer {
+    const raw = Buffer.alloc((width * 3 + 1) * height);
+    for (let y = 0; y < height; y++) {
+        const row = y * (width * 3 + 1);
+        for (let x = 0; x < width; x++) {
+            const t = (x / width + y / height) / 2;
+            for (let i = 0; i < 3; i++) {
+                raw[row + 1 + x * 3 + i] = Math.round(from[i] + (to[i] - from[i]) * t);
+            }
+        }
+    }
+    const header = Buffer.alloc(13);
+    header.writeUInt32BE(width, 0);
+    header.writeUInt32BE(height, 4);
+    header[8] = 8;
+    header[9] = 2;
+    return Buffer.concat([
+        Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+        pngChunk('IHDR', header),
+        pngChunk('IDAT', deflateSync(raw)),
+        pngChunk('IEND', Buffer.alloc(0)),
+    ]);
+}
+
+/** Demo-Ereignisbild: Farbverlauf mit Kameraname (statt echter Aufnahmen); ohne SVG im Accept-Kopf als PNG */
+function demoPicture(path: string, accept = ''): { data: Buffer; mimeType: string } | null {
     // Ereignisbild von eufy-next ".../<Kamera>/snapshot.jpg"
     const serial = /\/([^/]+)\/snapshot\.jpg$/.exec(path)?.[1];
     const id = Object.keys(objects).find(k => objects[k].type === 'device' && k === `eufy-next.0.${serial}`);
@@ -731,6 +807,12 @@ function demoPicture(path: string): { data: Buffer; mimeType: string } | null {
     }
     const camera = { name: typeof objects[id].common.name === 'string' ? objects[id].common.name : serial };
     const hue = [...camera.name].reduce((h, ch) => h + ch.charCodeAt(0), 0) % 360;
+    if (accept && !accept.includes('svg') && !accept.includes('*/*')) {
+        return {
+            data: gradientPng(hslToRgb(hue, 0.45, 0.55), hslToRgb((hue + 60) % 360, 0.4, 0.25)),
+            mimeType: 'image/png',
+        };
+    }
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${hue},45%,55%)"/><stop offset="1" stop-color="hsl(${(hue + 60) % 360},40%,25%)"/></linearGradient></defs><rect width="320" height="180" fill="url(#g)"/><text x="160" y="96" fill="rgba(255,255,255,.55)" font-family="sans-serif" font-size="22" text-anchor="middle">Demo-Bild ${camera.name}</text></svg>`;
     return { data: Buffer.from(svg), mimeType: 'image/svg+xml' };
 }
@@ -743,100 +825,28 @@ const result = discover(objects, { language, ignoreAdapters: [] });
 // Anpassungen aus dem Bearbeiten-Modus (in der Demo nur im Speicher)
 // Anpassungen je Endgerät, nur im Speicher (wie overrides.json im Adapter)
 let store = emptyStore();
-
-// Web-Components: Beispielkomponente aus scripts/demo-components (Adapter "demo"), Zugriff wie im Adapter geprüft
-const DEMO_COMPONENTS = join(__dirname, 'demo-components');
-/** Wert an die App melden (nach dem Start des Servers gesetzt) */
-let notifyApp: (id: string, state: SvStateValue) => void = () => undefined;
-const toState = (st: SvStateValue | null | undefined): ioBroker.State | null =>
-    st ? { ...st, lc: st.ts, from: 'system.adapter.demo.0' } : null;
-const gateway = new WebComponentGateway(
-    {
-        getState: id => Promise.resolve(toState(states[id])),
-        setState: (id, val, ack) => {
-            states[id] = { val, ack, ts: Date.now() };
-            notifyApp(id, states[id]);
-            return Promise.resolve();
-        },
-        getObject: id =>
-            Promise.resolve(
-                // History-Instanz der Demo liefert Verläufe (echarts prüft common.getHistory)
-                id === 'system.adapter.sql.0'
-                    ? ({
-                          _id: id,
-                          type: 'instance',
-                          common: { ...objects[id]?.common, name: 'sql', getHistory: true },
-                          native: {},
-                      } as Obj)
-                    : (objects[id] ?? null),
-            ),
-        objectView: (type, start, end) =>
-            Promise.resolve(
-                Object.fromEntries(
-                    Object.entries(objects).filter(([id, o]) => o.type === type && id >= start && id <= end),
-                ),
-            ),
-        sendTo: (instance, command, data) => {
-            if (command === 'getHistory') {
-                const { id } = data as { id: string };
-                return Promise.resolve({ result: demoHistory(id, '24h').map(([ts, val]) => ({ ts, val })) });
-            }
-            return Promise.resolve(null);
-        },
-        subscribeState: () => Promise.resolve(),
-        unsubscribeState: () => Promise.resolve(),
-        defaultHistory: () => Promise.resolve('history.0'),
-    },
-    {
-        widgets: clientId => overridesFor(store, clientId).ui?.widgets || [],
-        canEdit: () => true,
-        language: () => language,
-    },
-);
-// Weitere Komponenten zum Ausprobieren: SMARTVIS_WC="openweathermap=/pfad/zu/iobroker.openweathermap/admin;…"
-const componentDirs: Record<string, string> = { demo: DEMO_COMPONENTS };
-for (const part of (process.env.SMARTVIS_WC || '').split(';').filter(Boolean)) {
-    const [adapter, dir] = part.split('=');
-    componentDirs[adapter] = dir;
-}
-const catalog = Object.entries(componentDirs).flatMap(([adapter, dir]) => {
-    const io = adapter === 'demo' ? null : join(dir, '..', 'io-package.json');
-    const files = io
-        ? componentFiles({
-              [`system.adapter.${adapter}.0`]: {
-                  ...(JSON.parse(readFileSync(io, 'utf8')) as object),
-                  _id: `system.adapter.${adapter}.0`,
-              } as ioBroker.Object,
-          })
-        : [{ adapter, file: 'webcomponents/demo-value.json' }];
-    return files.flatMap(
-        f => parseManifest(adapter, f.file, JSON.parse(readFileSync(join(dir, f.file), 'utf8'))) ?? [],
-    );
-});
-gateway.setCatalog(catalog);
-
 const modelFor = (clientId?: string): SvModel => ({
     ...applyOverrides(result.model, overridesFor(store, clientId), true),
     language,
     client: clientInfo(store, clientId),
-    webComponents: gateway.components(),
+    webComponents: true,
 });
 
-const server = new SmartVisServer(
-    { port: Number(process.env.PORT) || 8099, bind: '0.0.0.0', wwwDir: join(__dirname, '..', 'www'), version: 'demo' },
+const hub = new SmartVisHub(
+    { version: 'demo' },
     {
         getModel: modelFor,
         hello: (clientId, name) => {
             const known = !!store.clients[clientId];
             store = registerClient(store, clientId, name, Date.now());
             if (!known) {
-                server.publishModels(false);
+                hub.publishModels(false);
             }
             return Promise.resolve();
         },
         client: (clientId, request) => {
             store = applyClientAction(store, clientId, request);
-            server.publishModels(false);
+            hub.publishModels(false);
             return Promise.resolve();
         },
         history: (id, range) => {
@@ -848,10 +858,9 @@ const server = new SmartVisServer(
             return new Promise(resolve => setTimeout(() => resolve(holdGaps(demoHistory(id, range), step, end)), 250));
         },
         diagnose: () => buildDiagnosis(result, 'de'),
-        file: path => Promise.resolve(demoPicture(path)),
         edit: (clientId, edit) => {
             store = withOverrides(store, clientId, applyEdit(overridesFor(store, clientId), edit));
-            server.publishModels(false, clientId);
+            hub.publishModels(false, clientId);
             return Promise.resolve();
         },
         getStates: () => states,
@@ -862,7 +871,7 @@ const server = new SmartVisServer(
             // Gerät "bestätigt" nach kurzer Verzögerung
             setTimeout(() => {
                 states[id] = { val, ack: true, ts: Date.now() };
-                server.queueState(id, states[id]);
+                hub.queueState(id, states[id]);
                 simulateShutterControl(id, val);
                 simulateSnapshot(id);
                 simulateLivestream(id);
@@ -876,41 +885,15 @@ const server = new SmartVisServer(
                 for (const lamp of (m && groupLamps[m[1]]) || []) {
                     const lid = `${lamp}.${m![2]}`;
                     states[lid] = { val, ack: true, ts: Date.now() };
-                    server.queueState(lid, states[lid]);
+                    hub.queueState(lid, states[lid]);
                 }
             }, 300);
             return Promise.resolve();
-        },
-        webComponents: {
-            gateway,
-            adapterFile: (adapter, path) => {
-                try {
-                    const dir = componentDirs[adapter];
-                    return Promise.resolve(dir ? { data: readFileSync(join(dir, path)) } : null);
-                } catch {
-                    return Promise.resolve(null);
-                }
-            },
-            esmFile: name => {
-                try {
-                    return require.resolve(`@iobroker/web-components/esm/${name}`);
-                } catch {
-                    return undefined;
-                }
-            },
         },
         log: console as unknown as ioBroker.Logger,
     },
     nodeTimers,
 );
-
-// Änderungen der Demo-Werte auch an die Web-Components melden
-const queueState = server.queueState.bind(server);
-notifyApp = (id, state) => server.queueState(id, state);
-server.queueState = (id, state) => {
-    queueState(id, state);
-    gateway.onState(id, toState(state));
-};
 
 /** "Aktuelles Bild" wie eufy-next: nach kurzer Zeit neues Ereignisbild (gleiche Adresse, neuer Zeitstempel) */
 function simulateSnapshot(id: string): void {
@@ -921,7 +904,7 @@ function simulateSnapshot(id: string): void {
     const urlId = `${m[1]}.snapshot.url`;
     setTimeout(() => {
         states[urlId] = { val: states[urlId]?.val ?? null, ack: true, ts: Date.now() };
-        server.queueState(urlId, states[urlId]);
+        hub.queueState(urlId, states[urlId]);
     }, 2000);
 }
 
@@ -938,7 +921,7 @@ function simulateLivestream(id: string): void {
         ] as const) {
             const sid = `${m[1]}.livestream.${key}`;
             states[sid] = { val, ack: true, ts: Date.now() };
-            server.queueState(sid, states[sid]);
+            hub.queueState(sid, states[sid]);
         }
     };
     if (m[2] === 'start') {
@@ -953,7 +936,7 @@ function simulateLivestream(id: string): void {
 function simulateHueScene(id: string, val: unknown): void {
     const set = (sid: string, v: SvStateValue['val']): void => {
         states[sid] = { val: v, ack: true, ts: Date.now() };
-        server.queueState(sid, states[sid]);
+        hub.queueState(sid, states[sid]);
     };
     const scene = /^(hue\.0\.[^.]+)\.scene_/.exec(id);
     const smart = /^(hue\.0\.[^.]+)\.smartScenes\./.exec(id);
@@ -977,7 +960,7 @@ function simulateEnergy(): void {
     const set = (key: string, val: number): void => {
         const id = `${Q}.${key}`;
         states[id] = { val: Math.round(val * 100) / 100, ack: true, ts: Date.now() };
-        server.queueState(id, states[id]);
+        hub.queueState(id, states[id]);
     };
     const pv = Math.max(0, 4.2 + Math.sin(Date.now() / 20000) * 2.5 + (Math.random() - 0.5) * 0.3);
     // Wallbox lädt mit PV-Überschuss, sobald genug Sonne da ist
@@ -986,7 +969,7 @@ function simulateEnergy(): void {
     const setKeba = (key: string, val: number): void => {
         const kid = `kecontact.0.${key}`;
         states[kid] = { val, ack: true, ts: Date.now() };
-        server.queueState(kid, states[kid]);
+        hub.queueState(kid, states[kid]);
     };
     // Wie der kecontact-Adapter: Ladestrom aus dem Überschuss (6–16 A, 1-phasig), p bleibt 0 (kein Zähler)
     const amps = carW > 0 ? Math.min(16, Math.max(6, Math.round(carW / 230))) : 6;
@@ -1012,6 +995,97 @@ function simulateEnergy(): void {
 }
 
 setInterval(simulateEnergy, 2000);
+
+// Web-Components: Beispielkomponente aus scripts/demo-components (Adapter "demo"); weitere zum Ausprobieren mit
+// SMARTVIS_WC="echarts=/pfad/zu/ioBroker.echarts/admin;…" (Admin-Ordner, io-package.json liegt daneben)
+const componentDirs: Record<string, string> = { demo: join(__dirname, 'demo-components') };
+for (const part of (process.env.SMARTVIS_WC || '').split(';').filter(Boolean)) {
+    const [adapter, dir] = part.split('=');
+    if (adapter && dir) {
+        componentDirs[adapter] = dir;
+    }
+}
+/** Instanz-Objekte mit common.webComponents, wie die App sie über den Socket von web liest */
+const componentInstances: Record<string, Obj> = Object.fromEntries(
+    Object.entries(componentDirs).map(([adapter, dir]) => {
+        const common =
+            adapter === 'demo'
+                ? {
+                      name: 'demo',
+                      titleLang: { en: 'SmartVis demo', de: 'SmartVis-Demo' },
+                      webComponents: ['webcomponents/demo-value.json'],
+                  }
+                : (JSON.parse(readFileSync(join(dir, '..', 'io-package.json'), 'utf8')) as { common: object }).common;
+        const id = `system.adapter.${adapter}.0`;
+        return [id, { _id: id, type: 'instance', common: { ...common, enabled: true }, native: {} } as unknown as Obj];
+    }),
+);
+const allObjects = (): Record<string, Obj> => ({ ...objects, ...componentInstances });
+/** State, wie ihn eine Web-Component bekommt (wie ioBroker.State) */
+const toState = (st: SvStateValue | null | undefined): ioBroker.State | null =>
+    st ? { ...st, lc: st.ts, from: 'system.adapter.demo.0' } : null;
+const historyOf = (id: string): { ts: number; val: number }[] =>
+    demoHistory(id, '24h').map(([ts, val]) => ({ ts, val }));
+
+const server = new DevServer(
+    {
+        port: Number(process.env.PORT) || 8099,
+        bind: '0.0.0.0',
+        wwwDir: join(__dirname, '..', 'www'),
+        file: (path, accept) => Promise.resolve(demoPicture(path, accept)),
+        // Wie die Web-Erweiterung von frigate: aktuelles Bild (latest.jpg) und Livebild (MJPEG), Parameter wie height mit
+        proxy: frigateUrl
+            ? (pathname, search) => {
+                  const m = /^\/frigate\.0\/([\w-]+)\/(snapshot\.jpg|stream\.mjpeg)$/.exec(pathname);
+                  return m
+                      ? `${frigateUrl}/api/${m[1]}${m[2] === 'snapshot.jpg' ? '/latest.jpg' : ''}${search}`
+                      : undefined;
+              }
+            : undefined,
+        adapterDirs: componentDirs,
+        esmDir: dirname(require.resolve('@iobroker/web-components/esm/react-19.js')),
+        // Socket-Ersatz für die Web-Components (in ioBroker bekommen sie den Socket von web)
+        socket: (op, args) => {
+            const [a, b, c] = args;
+            switch (op) {
+                case 'getState':
+                    return Promise.resolve(toState(states[String(a)]));
+                case 'setState':
+                    states[String(a)] = { val: b as SvStateValue['val'], ack: c === true, ts: Date.now() };
+                    hub.queueState(String(a), states[String(a)]);
+                    return Promise.resolve();
+                case 'getObject':
+                    return Promise.resolve(allObjects()[String(a)] ?? null);
+                case 'getObjectView': {
+                    const start = typeof b === 'string' ? b : '';
+                    const end = typeof c === 'string' ? c : '香';
+                    return Promise.resolve(
+                        Object.fromEntries(
+                            Object.entries(allObjects()).filter(([id, o]) => o.type === a && id >= start && id <= end),
+                        ),
+                    );
+                }
+                case 'getHistory':
+                    return Promise.resolve(
+                        historyOf(String(a)).map(p => ({ ...p, ack: true, lc: p.ts, from: 'system.adapter.sql.0' })),
+                    );
+                case 'sendTo':
+                    // echarts holt Verläufe per sendTo an die History-Instanz
+                    return Promise.resolve(
+                        b === 'getHistory' ? { result: historyOf(String((c as { id?: unknown })?.id)) } : null,
+                    );
+            }
+        },
+    },
+    hub,
+);
+
+// Geänderte Werte auch an die Web-Components melden
+const queueState = hub.queueState.bind(hub);
+hub.queueState = (id, state) => {
+    queueState(id, state);
+    server.publishSocketState(id, toState(state));
+};
 
 void server.start().then(() => {
     console.log(

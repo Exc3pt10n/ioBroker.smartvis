@@ -169,6 +169,189 @@ describe('overrides', () => {
         expect(applyOverrides(model, o, true).rooms.find(r => r.id === 'auto.flur')?.icon).to.equal(undefined);
     });
 
+    it('stores the size of a device tile (1x1 is the default)', () => {
+        let o = applyEdit(emptyOverrides(), { kind: 'device', id: 'a', patch: { size: '2x1' } });
+        expect(applyOverrides(model, o, true).devices.find(d => d.id === 'a')?.size).to.equal('2x1');
+        o = applyEdit(o, { kind: 'device', id: 'a', patch: { size: '1x1' } });
+        expect(o.devices.a).to.equal(undefined);
+        expect(() => applyEdit(o, { kind: 'device', id: 'a', patch: { size: '9x9' } })).to.throw();
+        // Kaputte Größe in der Datei wird nicht angezeigt
+        const broken = parseOverrides(JSON.stringify({ devices: { a: { size: 'riesig' } } }));
+        expect(applyOverrides(model, broken, true).devices.find(d => d.id === 'a')?.size).to.equal(undefined);
+    });
+
+    it('creates, changes and deletes web component tiles', () => {
+        let o = applyEdit(emptyOverrides(), {
+            kind: 'createTile',
+            tile: {
+                adapter: 'flow',
+                tag: 'flow-diagram',
+                size: '2x2',
+                roomId: 'enum.rooms.kitchen',
+                settings: { oid: 'flow.0.diagrams.a', scale: 2, live: true },
+            },
+        });
+        const [id] = Object.keys(o.tiles || {});
+        expect(id).to.match(/^tile:[a-z0-9]+$/);
+        let tiles = applyOverrides(model, o, true).tiles || [];
+        expect(tiles).to.deep.equal([
+            {
+                id,
+                adapter: 'flow',
+                tag: 'flow-diagram',
+                size: '2x2',
+                roomId: 'enum.rooms.kitchen',
+                favorite: undefined,
+                order: 0,
+                settings: { oid: 'flow.0.diagrams.a', scale: 2, live: true },
+            },
+        ]);
+
+        o = applyEdit(o, { kind: 'tile', id, patch: { name: '  Energie  ', size: '4x1', favorite: true } });
+        tiles = applyOverrides(model, o, true).tiles || [];
+        expect(tiles[0]).to.include({ name: 'Energie', size: '4x1', favorite: true, favoriteOrder: 0 });
+        // No longer a favourite: no stale position either
+        o = applyEdit(o, { kind: 'tile', id, patch: { favorite: false } });
+        expect(o.tiles?.[id].favorite).to.equal(undefined);
+        expect(o.tiles?.[id].favoriteOrder).to.equal(undefined);
+
+        // Ohne Raum bleibt sie Favorit auf der Startseite
+        o = applyEdit(o, { kind: 'tile', id, patch: { favorite: false, roomId: null } });
+        expect(o.tiles?.[id]).to.include({ favorite: true });
+        expect(o.tiles?.[id].roomId).to.equal(undefined);
+
+        o = applyEdit(o, { kind: 'tile', id, patch: { settings: { oid: 'x', bad: { nested: 1 } as never } } });
+        expect(o.tiles?.[id].settings).to.deep.equal({ oid: 'x' });
+
+        expect(() => applyEdit(o, { kind: 'tile', id: 'tile:missing', patch: { name: 'x' } })).to.throw();
+        expect(() => applyEdit(o, { kind: 'tile', id, patch: { size: '0x1' } })).to.throw();
+        o = applyEdit(o, { kind: 'deleteTile', id });
+        expect(o.tiles).to.equal(undefined);
+        expect(applyOverrides(model, o, true).tiles).to.equal(undefined);
+    });
+
+    it('rejects invalid tiles', () => {
+        for (const tile of [
+            { adapter: 'flow', tag: 'nodash', size: '1x1' },
+            { adapter: '../x', tag: 'flow-diagram', size: '1x1' },
+            { adapter: 'flow', tag: 'flow-diagram', size: '5x1' },
+        ]) {
+            expect(() => applyEdit(emptyOverrides(), { kind: 'createTile', tile: tile as never }), tile.tag).to.throw();
+        }
+        // Aus der Datei: unbekannte IDs und Felder fallen weg
+        const parsed = parseOverrides(
+            JSON.stringify({
+                tiles: {
+                    'tile:a1': {
+                        adapter: 'flow',
+                        tag: 'flow-diagram',
+                        size: '2x1',
+                        x: 1,
+                        roomId: 'enum.rooms.kitchen',
+                    },
+                    'not-a-tile': { adapter: 'flow', tag: 'flow-diagram', size: '1x1' },
+                },
+            }),
+        );
+        expect(parsed.tiles).to.deep.equal({
+            'tile:a1': { adapter: 'flow', tag: 'flow-diagram', size: '2x1', roomId: 'enum.rooms.kitchen' },
+        });
+    });
+
+    it('orders favorites of devices and tiles together', () => {
+        let o = applyEdit(emptyOverrides(), { kind: 'device', id: 'a', patch: { favorite: true } });
+        o = applyEdit(o, { kind: 'createTile', tile: { adapter: 'flow', tag: 'flow-diagram', size: '2x1' } });
+        o = applyEdit(o, {
+            kind: 'createTile',
+            tile: { adapter: 'flow', tag: 'flow-diagram', size: '1x1', roomId: 'auto.flur' },
+        });
+        const [first, second] = Object.keys(o.tiles || {});
+        // Neue Favoriten-Kachel kommt ans Ende, die Kachel im Raum ist kein Favorit
+        expect(o.tiles?.[first].favoriteOrder).to.equal(0);
+        expect(o.tiles?.[second].favorite).to.equal(undefined);
+        o = applyEdit(o, { kind: 'favoriteOrder', ids: [first, 'a'] });
+        expect(o.tiles?.[first].favoriteOrder).to.equal(0);
+        expect(o.devices.a.favoriteOrder).to.equal(1);
+        // Unbekannte Kachel-IDs legen keine Geräte an
+        o = applyEdit(o, { kind: 'favoriteOrder', ids: ['tile:gone', 'a'] });
+        expect(o.devices['tile:gone']).to.equal(undefined);
+        o = applyEdit(o, { kind: 'tileOrder', ids: [second, first] });
+        expect(applyOverrides(model, o, true).tiles?.map(tile => tile.id)).to.deep.equal([second, first]);
+    });
+
+    it('keeps the tiles of a deleted room on the home page', () => {
+        let o = applyEdit(emptyOverrides(), { kind: 'createRoom', name: 'Werkstatt' });
+        o = applyEdit(o, {
+            kind: 'createTile',
+            tile: { adapter: 'flow', tag: 'flow-diagram', size: '1x1', roomId: 'custom.werkstatt' },
+        });
+        const [id] = Object.keys(o.tiles || {});
+        expect(o.tiles?.[id].favorite).to.equal(undefined);
+        o = applyEdit(o, { kind: 'deleteRoom', id: 'custom.werkstatt' });
+        expect(o.tiles?.[id]).to.deep.include({ favorite: true });
+        expect(o.tiles?.[id].roomId).to.equal(undefined);
+    });
+
+    it('takes over the cards of SmartVis 0.19.0 as favourite tiles', () => {
+        const raw = JSON.stringify({
+            version: 1,
+            devices: { a: { favorite: true, favoriteOrder: 0 } },
+            rooms: {},
+            ui: {
+                hideNoRoomHint: true,
+                widgets: [
+                    {
+                        id: 'wabc12',
+                        adapter: 'echarts',
+                        tag: 'iob-echarts-chart',
+                        title: 'Strom',
+                        height: 400,
+                        settings: { preset: 'echarts.0.strom', dark: true },
+                    },
+                    { id: 'wdef34', adapter: 'demo', tag: 'smartvis-demo-value', settings: {} },
+                    { id: 'bad', adapter: 'x', tag: 'nodash' },
+                ],
+                views: {
+                    // Arranged in the other order than stored: the tiles follow the arrangement
+                    'home.main': { order: ['favorites', 'wc.wdef34', 'wc.wabc12'], hidden: ['wc.wdef34'] },
+                    'home.desk': { widths: { 'wc.wabc12': 'full', weather: 'half' } },
+                },
+            },
+        });
+        const o = parseOverrides(raw);
+        expect(o.tiles).to.deep.equal({
+            // Ganze Breite, 400 px hoch → 4 × 3
+            'tile:wabc12': {
+                adapter: 'echarts',
+                tag: 'iob-echarts-chart',
+                name: 'Strom',
+                size: '4x3',
+                favorite: true,
+                order: 1,
+                favoriteOrder: 2,
+                settings: { preset: 'echarts.0.strom', dark: true },
+            },
+            // Standardbreite ⅓ ohne eigene Höhe → 2 × 2, ausgeblendet bleibt ausgeblendet
+            'tile:wdef34': {
+                adapter: 'demo',
+                tag: 'smartvis-demo-value',
+                size: '2x2',
+                favorite: true,
+                hidden: true,
+                order: 0,
+                favoriteOrder: 1,
+            },
+        });
+        // Die Bereiche der Karten verschwinden aus der Anordnung
+        expect(o.ui).to.deep.equal({
+            hideNoRoomHint: true,
+            views: { 'home.main': { order: ['favorites'] }, 'home.desk': { widths: { weather: 'half' } } },
+        });
+        // Erneutes Einlesen ändert nichts (gleiche Kennungen)
+        expect(parseOverrides(JSON.stringify(o))).to.deep.equal(o);
+        expect(parseOverrides(raw)).to.deep.equal(o);
+    });
+
     it('parses broken files as empty', () => {
         expect(parseOverrides('{kaputt')).to.deep.equal(emptyOverrides());
         expect(parseOverrides(undefined)).to.deep.equal(emptyOverrides());
@@ -194,6 +377,25 @@ describe('overrides: reserved keys', () => {
         }
         expect(polluted()).to.equal(false);
         expect(Object.prototype).not.to.have.property('hidden');
+    });
+
+    it('never touches Object.prototype through tile edits, also with existing tiles', () => {
+        const withTile = applyEdit(emptyOverrides(), {
+            kind: 'createTile',
+            tile: { adapter: 'demo', tag: 'smartvis-demo-value', size: '1x1', favorite: true },
+        });
+        const [tileId] = Object.keys(withTile.tiles || {});
+        for (const id of ['__proto__', 'constructor', 'prototype']) {
+            expect(() => applyEdit(withTile, { kind: 'tile', id, patch: { hidden: true } })).to.throw();
+            expect(() => applyEdit(withTile, { kind: 'tileOrder', ids: [tileId, id] })).to.throw();
+            expect(() => applyEdit(withTile, { kind: 'favoriteOrder', ids: [tileId, id] })).to.throw();
+            expect(applyEdit(withTile, { kind: 'deleteTile', id })).to.deep.equal(withTile);
+        }
+        expect(polluted()).to.equal(false);
+        expect(Object.prototype).not.to.have.property('hidden');
+        // A normal tile still works
+        const moved = applyEdit(withTile, { kind: 'tileOrder', ids: [tileId] });
+        expect(moved.tiles?.[tileId].order).to.equal(0);
     });
 
     it('still accepts normal IDs', () => {

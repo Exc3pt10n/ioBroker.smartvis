@@ -1,5 +1,23 @@
 import { expect } from 'chai';
-import { Debounce, REDISCOVER_MAX_WAIT_MS, type Timers } from './timers';
+import { Debounce, REDISCOVER_MAX_WAIT_MS, rediscoverDelayMs, type Timers } from './timers';
+
+describe('rediscoverDelayMs', () => {
+    it('uses the configured seconds', () => {
+        expect(rediscoverDelayMs(10)).to.equal(10_000);
+        expect(rediscoverDelayMs('30')).to.equal(30_000);
+    });
+
+    it('falls back to 10 s for invalid values', () => {
+        expect(rediscoverDelayMs(undefined)).to.equal(10_000);
+        expect(rediscoverDelayMs(-5)).to.equal(10_000);
+        expect(rediscoverDelayMs('abc')).to.equal(10_000);
+    });
+
+    it('limits the value to 1 h', () => {
+        expect(rediscoverDelayMs(1e12)).to.equal(3_600_000);
+        expect(rediscoverDelayMs(0.2)).to.equal(1000);
+    });
+});
 
 /** Uhr und Timer zum Weiterdrehen von Hand */
 function fakeClock(): { timers: Timers; now: () => number; advance: (ms: number) => void } {

@@ -1,7 +1,7 @@
 import { t } from '../../src/shared/i18n';
 import { useEffect, useState } from 'react';
 import type { SvDevice, SvModel, SvSecurityStation, SvStateValue } from '../../src/shared/protocol';
-import { cameraInfo } from './cameras';
+import { cameraInfo, stationAlarm } from './cameras';
 import { connection } from './connection';
 import { isActive } from './device';
 
@@ -74,7 +74,8 @@ export const MOTION_TYPES = ['motion'];
 
 /** Aktive Alarme: ausgelöste Stationen und Melder (Rauch, Wasser, CO) */
 export function activeAlarms(model: SvModel, states: States, devices: SvDevice[]): string[] {
-    const stations = (model.securityStations || []).filter(s => s.alarm && states[s.alarm.id]?.val === true);
+    // Wie die Kennzeichnung der Station: auch eine Zahl über 0 (z. B. Alarmtyp) gilt als ausgelöst
+    const stations = (model.securityStations || []).filter(s => stationAlarm(s, states));
     const detectors = devices.filter(d => ALARM_TYPES.includes(d.type) && isActive(d, states));
     return [...stations.map(s => t('Alarm {name}', { name: s.name })), ...detectors.map(d => d.name)];
 }

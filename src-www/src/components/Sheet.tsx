@@ -4,12 +4,16 @@ import { useEffect, useRef } from 'react';
 /**
  * Detailfenster: auf dem Handy als Bottom-Sheet, ab Tablet als Dialog.
  * Schließen per Hintergrund, Escape, Schließen-Knopf oder Zurück-Taste des Geräts.
+ * `wide`: breiter Dialog mit fester Höhe, dessen Inhalt selbst scrollt (z. B. eine Auswahl mit Seitenleiste).
  */
 export function Sheet({
     title,
     subtitle,
     onClose,
     actions,
+    toolbar,
+    wide,
+    initialFocus,
     children,
 }: {
     title: string;
@@ -17,10 +21,17 @@ export function Sheet({
     onClose: () => void;
     /** Zusätzliche Knöpfe in der Kopfzeile (z. B. Favorit) */
     actions?: React.ReactNode;
+    /** In der Kopfzeile zwischen Titel und Knöpfen, auf dem Handy darunter (z. B. ein Suchfeld) */
+    toolbar?: React.ReactNode;
+    wide?: boolean;
+    /** Bekommt beim Öffnen den Fokus statt des Fensters */
+    initialFocus?: React.RefObject<HTMLElement | null>;
     children: React.ReactNode;
 }): React.JSX.Element {
     const panel = useRef<HTMLDivElement>(null);
     const closeRef = useRef(onClose);
+    // Nur beim Öffnen gebraucht
+    const focusRef = useRef(initialFocus);
     useEffect(() => {
         closeRef.current = onClose;
     }, [onClose]);
@@ -41,7 +52,7 @@ export function Sheet({
         window.addEventListener('popstate', onPop);
         window.addEventListener('keydown', onKey);
         const previous = document.activeElement as HTMLElement | null;
-        panel.current?.focus();
+        (focusRef.current?.current || panel.current)?.focus();
         document.body.style.overflow = 'hidden';
         return () => {
             window.removeEventListener('popstate', onPop);
@@ -62,7 +73,7 @@ export function Sheet({
         >
             <div
                 ref={panel}
-                className="sheet__panel"
+                className={`sheet__panel${wide ? ' sheet__panel--wide' : ''}`}
                 role="dialog"
                 aria-modal="true"
                 aria-label={title}
@@ -78,6 +89,7 @@ export function Sheet({
                         <h2 className="sheet__title">{title}</h2>
                         {subtitle && <p className="sheet__subtitle">{subtitle}</p>}
                     </div>
+                    {toolbar && <div className="sheet__toolbar">{toolbar}</div>}
                     <div className="sheet__actions">
                         {actions}
                         <button

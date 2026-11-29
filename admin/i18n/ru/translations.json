@@ -1,19 +1,18 @@
 {
     "Web server": "Веб-сервер",
-    "IP address": "IP-адрес",
-    "Port": "Порт",
+    "SmartVis runs in the web adapter: open http://<ioBroker>:<web port>/smartvis/. Login and user rights are those of the web instance.": "SmartVis работает в адаптере web: откройте http://<ioBroker>:<порт web>/smartvis/. Вход и права пользователей — как у экземпляра web.",
     "Automatic discovery": "Автоматическое обнаружение",
     "Rediscovery after object change (seconds)": "Повторное обнаружение после изменения объектов (секунды)",
-    "Ignored adapters (comma-separated)": "Игнорируемые адаптеры (через запятую)",
-    "These adapters are skipped during discovery": "Эти адаптеры не учитываются при обнаружении",
+    "Ignored adapters": "Игнорируемые адаптеры",
+    "These adapters are skipped during discovery. Type the name of an adapter and press Enter": "Эти адаптеры не учитываются при обнаружении. Введите имя адаптера и нажмите Enter",
     "User interface": "Интерфейс",
     "Allow edit mode": "Разрешить режим редактирования",
-    "Rename, hide, move and mark favourites in the app. As long as there is no login, anyone on the network can save customisations.": "Переименование, скрытие, перемещение и избранное в приложении. Пока нет входа в систему, любой в сети может сохранять изменения.",
+    "Rename, hide, move and mark favourites in the app. Without a login in the web adapter, anyone on the network can save customisations.": "Переименование, скрытие, перемещение и избранное в приложении. Без входа в адаптере web любой в сети может сохранять настройки.",
     "Language": "Язык",
     "User interface and generated device names": "Интерфейс и создаваемые названия устройств",
     "System language": "Язык системы",
     "Deutsch": "Deutsch",
     "English": "English",
     "Allow web components of other adapters": "Разрешить веб-компоненты других адаптеров",
-    "Cards with charts, maps, calendars and more from other adapters (e.g. echarts). Their code runs in the app and can read and switch the states chosen in a card and everything of its own adapter. As long as there is no login, anyone on the network can use them.": "Карточки с графиками, картами, календарями и другим содержимым других адаптеров (например, echarts). Их код выполняется в приложении и может читать и переключать выбранные в карточке состояния и всё, что относится к его адаптеру. Пока нет входа в систему, ими может пользоваться любой в сети."
+    "Tiles with charts, maps, calendars and more from other adapters (e.g. echarts), in rooms and on the home page. Their code runs in the app with the rights of the user logged in to web.": "Плитки с графиками, картами, календарями и другим содержимым из других адаптеров (например, echarts) в комнатах и на главной странице. Их код выполняется в приложении с правами пользователя, вошедшего в web."
 }

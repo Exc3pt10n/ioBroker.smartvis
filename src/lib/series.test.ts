@@ -1,5 +1,5 @@
 import { expect } from 'chai';
-import { clipToRange, timeWeightedAverage, valueAt, type Point } from '../shared/series';
+import { clipToRange, signedPart, timeWeightedAverage, valueAt, type Point } from '../shared/series';
 
 const h = 3600_000;
 
@@ -54,5 +54,25 @@ describe('Zeitreihen', () => {
         expect(valueAt(points, 0)).to.equal(1);
         expect(valueAt(points, 5 * h)).to.equal(0);
         expect(valueAt(points, 11 * h)).to.equal(3);
+    });
+
+    it('splits a signed battery power into charging and discharging', () => {
+        const power: Point[] = [
+            [0, 500],
+            [h, -300],
+            [2 * h, 0],
+        ];
+        expect(signedPart(power, false, true)).to.deep.equal([
+            [0, 500],
+            [h, 0],
+            [2 * h, 0],
+        ]);
+        expect(signedPart(power, true, true)).to.deep.equal([
+            [0, 0],
+            [h, 300],
+            [2 * h, 0],
+        ]);
+        // Other states stay as they are (e.g. temperatures below zero)
+        expect(signedPart(power, false, false)).to.equal(power);
     });
 });

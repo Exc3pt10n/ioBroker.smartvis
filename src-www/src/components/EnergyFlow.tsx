@@ -1,3 +1,5 @@
+import { useLayoutEffect, useRef, useState } from 'react';
+import { remainingText } from '../../../src/shared/duration';
 import { t } from '../../../src/shared/i18n';
 import { formatPower, type FlowSnapshot } from '../energy';
 
@@ -22,6 +24,53 @@ const NODES: Record<string, Node> = {
 };
 const HUB = { x: 160, y: 160 };
 const R = 40;
+/** Breite des Kreises auf Höhe der Beschriftung (22 unter der Mitte) abzüglich Rand */
+const LABEL_MAX = 64;
+
+/** SVG-Text, der kleiner wird, wenn er breiter als max ist (z. B. "discharging 43 W" im Kreis) */
+function FitText({
+    x,
+    y,
+    className,
+    max,
+    text,
+}: {
+    x: number;
+    y: number;
+    className: string;
+    max: number;
+    text: string;
+}): React.JSX.Element {
+    const ref = useRef<SVGTextElement>(null);
+    const scaleRef = useRef(1);
+    const [fontSize, setFontSize] = useState<number>();
+    useLayoutEffect(() => {
+        const el = ref.current;
+        if (!el || typeof el.getComputedTextLength !== 'function') {
+            return;
+        }
+        // Gemessen in der aktuellen Größe, zurückgerechnet auf die volle (aus dem CSS)
+        const scale = scaleRef.current;
+        const natural = el.getComputedTextLength() / scale;
+        const base = parseFloat(getComputedStyle(el).fontSize) / scale;
+        const next = natural > max ? max / natural : 1;
+        if (natural > 0 && base > 0 && Math.abs(next - scale) > 0.01) {
+            scaleRef.current = next;
+            setFontSize(next < 1 ? base * next : undefined);
+        }
+    }, [text, max]);
+    return (
+        <text
+            ref={ref}
+            x={x}
+            y={y}
+            className={className}
+            style={fontSize ? { fontSize: `${fontSize}px` } : undefined}
+        >
+            {text}
+        </text>
+    );
+}
 
 /** Leitung zwischen Knoten und Mitte; direction: 'in' = zum Hub, 'out' = vom Hub weg */
 function Line({ node, power, direction }: { node: Node; power: number; direction: 'in' | 'out' }): React.JSX.Element {
@@ -81,15 +130,8 @@ export function flowSummary(
     }
     if (charge >= THRESHOLD_W || discharge >= THRESHOLD_W) {
         const charging = charge >= discharge;
-        const time =
-            remainingMin && remainingMin > 0
-                ? ` · ${t(charging ? 'full in about {time}' : 'empty in about {time}', {
-                      time:
-                          remainingMin >= 60
-                              ? `${Math.floor(remainingMin / 60)} h ${Math.round(remainingMin % 60)} min`
-                              : `${Math.round(remainingMin)} min`,
-                  })}`
-                : '';
+        const remaining = remainingMin && remainingMin > 0 ? remainingText(charging, remainingMin) : undefined;
+        const time = remaining ? ` · ${remaining}` : '';
         details.push(`🔋 ${charging ? t('charging') : t('discharging')}${time}`);
     }
     return { tone, text, details };
@@ -130,7 +172,9 @@ export function EnergyFlow({
     const batPower = batOut ? (flow.batteryDischarge ?? 0) : (flow.batteryCharge ?? 0);
 
     const hasCar = flow.car !== undefined;
-    const nodes = Object.values(NODES).filter(n => n.key !== 'car' || hasCar);
+    const nodes = Object.values(NODES)
+        .filter(n => n.key !== 'car' || hasCar)
+        .map(n => (n.key === 'grid' && flow.gridName ? { ...n, label: flow.gridName } : n));
     const values: Record<string, { value: string; sub?: string }> = {
         car: {
             value: `${flow.carEstimated ? '≈ ' : ''}${formatPower(flow.car)}`,
@@ -240,13 +284,13 @@ export function EnergyFlow({
                         >
                             {values[n.key].value}
                         </text>
-                        <text
+                        <FitText
                             x={n.x}
                             y={n.y + 22}
                             className="flow__label"
-                        >
-                            {values[n.key].sub ?? n.label}
-                        </text>
+                            max={LABEL_MAX}
+                            text={values[n.key].sub ?? n.label}
+                        />
                     </g>
                 ))}
             </svg>

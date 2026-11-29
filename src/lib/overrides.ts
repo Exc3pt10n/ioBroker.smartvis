@@ -7,14 +7,14 @@ import {
     type SvModel,
     type SvOverrides,
     type SvRoom,
+    type SvTile,
+    type SvTileOverride,
+    type SvTileSettings,
+    type SvTileSize,
     type SvUiSettings,
     type SvViewLayout,
-    type SvWidget,
-    type SvWidgetSetting,
-    WIDGET_KEY_PREFIX,
-    WIDGET_MAX_HEIGHT,
-    WIDGET_MIN_HEIGHT,
 } from '../shared/protocol';
+import { TILE_GAP, TILE_ROW_HEIGHT, formatTileSize, isTileSize, nearestTileSize } from '../shared/tileGrid';
 import { slug } from './rooms';
 
 export function emptyOverrides(): SvOverrides {
@@ -33,10 +33,15 @@ export function parseOverrides(raw: string | Buffer | undefined | null): SvOverr
             devices: data.devices && typeof data.devices === 'object' ? data.devices : {},
             rooms: data.rooms && typeof data.rooms === 'object' ? data.rooms : {},
         };
+        const tiles = parseTiles(data.tiles);
+        if (tiles) {
+            result.tiles = tiles;
+        }
         const ui = parseUi(data.ui);
         if (ui) {
             result.ui = ui;
         }
+        migrateWidgets(data.ui, result);
         return result;
     } catch {
         return emptyOverrides();
@@ -89,70 +94,6 @@ function parseViews(raw: unknown): Record<string, SvViewLayout> | undefined {
     return Object.keys(views).length ? views : undefined;
 }
 
-const MAX_WIDGETS = 30;
-const MAX_SETTINGS = 100;
-const WIDGET_ID = /^w[a-z0-9]{4,16}$/;
-const ADAPTER_NAME = /^[a-z0-9][a-z0-9_-]{0,63}$/;
-const ELEMENT_TAG = /^[a-z][a-z0-9._]*-[a-z0-9._-]*$/;
-const SETTING_KEY = /^[A-Za-z_$][A-Za-z0-9_$.-]{0,63}$/;
-
-/** Karte mit Web-Component prüfen und bereinigen; null = ungültig */
-export function parseWidget(raw: unknown): SvWidget | null {
-    if (!raw || typeof raw !== 'object') {
-        return null;
-    }
-    const w = raw as Partial<SvWidget>;
-    if (
-        typeof w.id !== 'string' ||
-        !WIDGET_ID.test(w.id) ||
-        typeof w.adapter !== 'string' ||
-        !ADAPTER_NAME.test(w.adapter) ||
-        typeof w.tag !== 'string' ||
-        w.tag.length > 100 ||
-        !ELEMENT_TAG.test(w.tag)
-    ) {
-        return null;
-    }
-    const settings: Record<string, SvWidgetSetting> = {};
-    if (w.settings && typeof w.settings === 'object' && !Array.isArray(w.settings)) {
-        for (const [key, value] of Object.entries(w.settings).slice(0, MAX_SETTINGS)) {
-            if (!SETTING_KEY.test(key)) {
-                continue;
-            }
-            if (typeof value === 'string') {
-                settings[key] = value.slice(0, 2000);
-            } else if ((typeof value === 'number' && Number.isFinite(value)) || typeof value === 'boolean') {
-                settings[key] = value;
-            }
-        }
-    }
-    const widget: SvWidget = { id: w.id, adapter: w.adapter, tag: w.tag, settings };
-    const title = cleanName(w.title);
-    if (title) {
-        widget.title = title;
-    }
-    if (typeof w.height === 'number' && Number.isFinite(w.height)) {
-        widget.height = Math.round(Math.min(WIDGET_MAX_HEIGHT, Math.max(WIDGET_MIN_HEIGHT, w.height)));
-    }
-    return widget;
-}
-
-function parseWidgets(raw: unknown): SvWidget[] | undefined {
-    if (!Array.isArray(raw)) {
-        return undefined;
-    }
-    const seen = new Set<string>();
-    const widgets: SvWidget[] = [];
-    for (const entry of raw) {
-        const widget = parseWidget(entry);
-        if (widget && !seen.has(widget.id) && widgets.length < MAX_WIDGETS) {
-            seen.add(widget.id);
-            widgets.push(widget);
-        }
-    }
-    return widgets.length ? widgets : undefined;
-}
-
 /** Nur bekannte Einstellungen übernehmen */
 function parseUi(raw: unknown): SvUiSettings | undefined {
     if (!raw || typeof raw !== 'object') {
@@ -166,14 +107,214 @@ function parseUi(raw: unknown): SvUiSettings | undefined {
     if (views) {
         ui.views = views;
     }
-    const widgets = parseWidgets((raw as SvUiSettings).widgets);
-    if (widgets) {
-        ui.widgets = widgets;
-    }
     return Object.keys(ui).length ? ui : undefined;
 }
 
 const MAX_NAME = 60;
+
+/** IDs der Web-Component-Kacheln */
+const TILE_ID = /^tile:[a-z0-9]{1,24}$/;
+/** Name eines Custom Elements: klein, mit Bindestrich */
+const TAG = /^[a-z][a-z0-9._]*-[a-z0-9._-]*$/;
+const ADAPTER = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+const SETTING_KEY = /^[\w.$-]{1,64}$/;
+const MAX_TILES = 100;
+const MAX_SETTINGS = 60;
+const MAX_SETTING_LENGTH = 4000;
+
+/** Werte der Einstellungen einer Kachel: nur Text, Zahl, Wahrheitswert */
+function cleanSettings(raw: unknown): SvTileSettings | undefined {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+        return undefined;
+    }
+    const settings: SvTileSettings = {};
+    let count = 0;
+    for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+        if (count >= MAX_SETTINGS || !SETTING_KEY.test(key)) {
+            continue;
+        }
+        if (
+            (typeof value === 'string' && value.length <= MAX_SETTING_LENGTH) ||
+            (typeof value === 'number' && Number.isFinite(value)) ||
+            typeof value === 'boolean'
+        ) {
+            settings[key] = value;
+            count++;
+        }
+    }
+    return count ? settings : undefined;
+}
+
+const finite = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
+
+/** Eine Kachel prüfen; ohne Raum ist sie immer Favorit (sonst wäre sie nirgends zu sehen) */
+function cleanTile(raw: unknown): SvTileOverride | undefined {
+    if (!raw || typeof raw !== 'object') {
+        return undefined;
+    }
+    const r = raw as Partial<Record<keyof SvTileOverride, unknown>>;
+    if (typeof r.adapter !== 'string' || !ADAPTER.test(r.adapter) || typeof r.tag !== 'string' || !TAG.test(r.tag)) {
+        return undefined;
+    }
+    const tile: SvTileOverride = { adapter: r.adapter, tag: r.tag, size: isTileSize(r.size) ? r.size : '1x1' };
+    const name = cleanName(r.name);
+    if (name) {
+        tile.name = name;
+    }
+    if (typeof r.roomId === 'string' && r.roomId && r.roomId.length <= 200) {
+        tile.roomId = r.roomId;
+    }
+    if (r.favorite === true || !tile.roomId) {
+        tile.favorite = true;
+    }
+    if (r.hidden === true) {
+        tile.hidden = true;
+    }
+    const order = finite(r.order);
+    if (order !== undefined) {
+        tile.order = order;
+    }
+    const favoriteOrder = finite(r.favoriteOrder);
+    if (favoriteOrder !== undefined && tile.favorite) {
+        tile.favoriteOrder = favoriteOrder;
+    }
+    const settings = cleanSettings(r.settings);
+    if (settings) {
+        tile.settings = settings;
+    }
+    return tile;
+}
+
+function parseTiles(raw: unknown): Record<string, SvTileOverride> | undefined {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+        return undefined;
+    }
+    const tiles: Record<string, SvTileOverride> = {};
+    for (const [id, entry] of Object.entries(raw as Record<string, unknown>)) {
+        const tile = TILE_ID.test(id) ? cleanTile(entry) : undefined;
+        if (tile && Object.keys(tiles).length < MAX_TILES) {
+            tiles[id] = tile;
+        }
+    }
+    return Object.keys(tiles).length ? tiles : undefined;
+}
+
+/** Karten aus SmartVis 0.19.0: Kennung und Schlüssel ihrer Bereiche in der Anordnung ("wc.<id>") */
+const LEGACY_WIDGET_ID = /^w[a-z0-9]{4,16}$/;
+const LEGACY_WIDGET_KEY = 'wc.';
+/** Ungefähre Breite einer Karte auf der Startseite am Desktop (px) */
+const LEGACY_WIDTH_PX: Record<SvCardWidth, number> = { third: 400, half: 600, twothirds: 800, full: 1200 };
+/** Höhe einer Karte ohne eigene Höhe: zwei Reihen */
+const LEGACY_HEIGHT_PX = 2 * TILE_ROW_HEIGHT + TILE_GAP;
+
+/**
+ * Karten mit Web-Components aus SmartVis 0.19.0 (ui.widgets, Startseite) werden Kacheln bei den Favoriten.
+ * Die Größe kommt aus Breite und Höhe der Karte, ausgeblendet bleibt ausgeblendet. Die Kennung der Kachel
+ * folgt aus der der Karte, so ergibt jedes Einlesen dasselbe, bis die Anpassungen neu gespeichert sind.
+ */
+function migrateWidgets(rawUi: unknown, o: SvOverrides): void {
+    const widgets = rawUi && typeof rawUi === 'object' ? (rawUi as { widgets?: unknown }).widgets : undefined;
+    if (!Array.isArray(widgets)) {
+        return;
+    }
+    const layouts = Object.values(o.ui?.views || {});
+    const tiles: Record<string, SvTileOverride> = { ...o.tiles };
+    // In der Reihenfolge, in der die Karten angeordnet waren (ohne Anordnung: wie gespeichert)
+    const position = (entry: unknown): number => {
+        const id = entry && typeof entry === 'object' ? (entry as { id?: unknown }).id : undefined;
+        const index = layouts
+            .map(layout => layout.order?.indexOf(`${LEGACY_WIDGET_KEY}${String(id)}`) ?? -1)
+            .find(i => i >= 0);
+        return index ?? Number.MAX_SAFE_INTEGER;
+    };
+    const sorted = widgets
+        .map((entry: unknown, index) => ({ entry, index, at: position(entry) }))
+        .sort((a, b) => a.at - b.at || a.index - b.index)
+        .map(w => w.entry);
+    for (const entry of sorted) {
+        const w = entry && typeof entry === 'object' ? (entry as Record<string, unknown>) : {};
+        if (typeof w.id !== 'string' || !LEGACY_WIDGET_ID.test(w.id) || Object.keys(tiles).length >= MAX_TILES) {
+            continue;
+        }
+        const id = `tile:${w.id}`;
+        const key = `${LEGACY_WIDGET_KEY}${w.id}`;
+        const width = layouts.map(layout => layout.widths?.[key]).find(Boolean) ?? 'third';
+        const tile = tiles[id]
+            ? undefined
+            : cleanTile({
+                  adapter: w.adapter,
+                  tag: w.tag,
+                  name: w.title,
+                  size: formatTileSize(nearestTileSize(LEGACY_WIDTH_PX[width], finite(w.height) ?? LEGACY_HEIGHT_PX)),
+                  favorite: true,
+                  hidden: layouts.some(layout => layout.hidden?.includes(key)),
+                  settings: w.settings,
+              });
+        if (tile) {
+            const orders = Object.values(tiles)
+                .map(other => other.order)
+                .filter((v): v is number => v !== undefined);
+            tile.order = orders.length ? Math.max(...orders) + 1 : 0;
+            tile.favoriteOrder = nextFavoriteOrder({ ...o, tiles });
+            tiles[id] = tile;
+        }
+    }
+    if (Object.keys(tiles).length) {
+        o.tiles = tiles;
+    }
+    // Die Bereiche der Karten gibt es nicht mehr
+    if (o.ui?.views) {
+        const keep = (k: string): boolean => !k.startsWith(LEGACY_WIDGET_KEY);
+        const views: Record<string, SvViewLayout> = {};
+        for (const [view, layout] of Object.entries(o.ui.views)) {
+            const order = layout.order?.filter(keep);
+            const hidden = layout.hidden?.filter(keep);
+            const widths = Object.entries(layout.widths || {}).filter(([k]) => keep(k));
+            const cleaned: SvViewLayout = {
+                ...(order?.length && { order }),
+                ...(hidden?.length && { hidden }),
+                ...(widths.length && { widths: Object.fromEntries(widths) }),
+            };
+            if (Object.keys(cleaned).length) {
+                views[view] = cleaned;
+            }
+        }
+        const ui: SvUiSettings = { ...o.ui };
+        delete ui.views;
+        if (Object.keys(views).length) {
+            ui.views = views;
+        }
+        if (Object.keys(ui).length) {
+            o.ui = ui;
+        } else {
+            delete o.ui;
+        }
+    }
+}
+
+/** Größe einer Gerätekachel; 1x1 ist der Standard und wird nicht gespeichert */
+function deviceSize(size: unknown): SvTileSize | undefined {
+    return isTileSize(size) && size !== '1x1' ? size : undefined;
+}
+
+function newTileId(tiles: Record<string, SvTileOverride>): string {
+    for (;;) {
+        const random = Math.floor(Math.random() * 36 ** 4).toString(36);
+        const id = `tile:${Date.now().toString(36)}${random}`;
+        if (!tiles[id]) {
+            return id;
+        }
+    }
+}
+
+/** Nächste freie Position am Ende der Favoriten (Geräte und Kacheln) */
+function nextFavoriteOrder(o: SvOverrides): number {
+    const orders = [
+        ...Object.values(o.devices).map(d => (d.favorite ? d.favoriteOrder : undefined)),
+        ...Object.values(o.tiles || {}).map(tile => tile.favoriteOrder),
+    ].filter((v): v is number => v !== undefined);
+    return orders.length ? Math.max(...orders) + 1 : 0;
+}
 
 function cleanName(name: unknown): string | undefined {
     if (typeof name !== 'string') {
@@ -197,6 +338,10 @@ function prune(o: SvOverrides): SvOverrides {
                 delete map[id];
             }
         }
+    }
+    o.tiles = parseTiles(o.tiles);
+    if (!o.tiles) {
+        delete o.tiles;
     }
     o.ui = parseUi(o.ui);
     if (!o.ui) {
@@ -232,6 +377,11 @@ function idList(ids: unknown): string[] {
     return ids;
 }
 
+/** Eigene Kachel mit dieser Kennung – nie geerbte Schlüssel wie __proto__ */
+function tileOf(o: SvOverrides, id: unknown): SvTileOverride | undefined {
+    return o.tiles && isEntryId(id) && Object.hasOwn(o.tiles, id) ? o.tiles[id] : undefined;
+}
+
 /**
  * Wendet eine Änderung aus dem Bearbeiten-Modus an (gibt neue Overrides zurück).
  * Wirft bei ungültigen Eingaben – der Server meldet den Fehler an die App.
@@ -264,6 +414,12 @@ export function applyEdit(current: SvOverrides, edit: SvEdit): SvOverrides {
                     entry[key] = typeof v === 'number' && Number.isFinite(v) ? v : undefined;
                 }
             }
+            if ('size' in p) {
+                if (p.size !== null && p.size !== undefined && !isTileSize(p.size)) {
+                    throw new Error(t('Invalid size'));
+                }
+                entry.size = deviceSize(p.size);
+            }
             break;
         }
         case 'room': {
@@ -286,13 +442,92 @@ export function applyEdit(current: SvOverrides, edit: SvEdit): SvOverrides {
             break;
         }
         case 'deviceOrder':
-        case 'favoriteOrder': {
-            const key = edit.kind === 'deviceOrder' ? 'order' : 'favoriteOrder';
             idList(edit.ids).forEach((id, index) => {
-                entryOf(o.devices, id)[key] = index;
+                entryOf(o.devices, id).order = index;
             });
             break;
+        case 'favoriteOrder':
+            // Favoriten mischen Geräte und Kacheln
+            idList(edit.ids).forEach((id, index) => {
+                const tile = tileOf(o, id);
+                if (tile) {
+                    tile.favoriteOrder = index;
+                } else if (!TILE_ID.test(id)) {
+                    entryOf(o.devices, id).favoriteOrder = index;
+                }
+            });
+            break;
+        case 'tileOrder':
+            idList(edit.ids).forEach((id, index) => {
+                const tile = tileOf(o, id);
+                if (tile) {
+                    tile.order = index;
+                }
+            });
+            break;
+        case 'createTile': {
+            const tiles = (o.tiles ||= {});
+            if (Object.keys(tiles).length >= MAX_TILES) {
+                throw new Error(t('Too many tiles'));
+            }
+            const tile = cleanTile(edit.tile);
+            if (!tile || (edit.tile.size !== undefined && !isTileSize(edit.tile.size))) {
+                throw new Error(t('Invalid tile'));
+            }
+            // Ans Ende: im Raum und in den Favoriten
+            const orders = Object.values(tiles)
+                .map(other => other.order)
+                .filter((v): v is number => v !== undefined);
+            tile.order = orders.length ? Math.max(...orders) + 1 : 0;
+            if (tile.favorite) {
+                tile.favoriteOrder = nextFavoriteOrder(o);
+            }
+            tiles[newTileId(tiles)] = tile;
+            break;
         }
+        case 'tile': {
+            const entry = tileOf(o, edit.id);
+            if (!entry) {
+                throw new Error(t('Unknown tile'));
+            }
+            const p = edit.patch;
+            if ('name' in p) {
+                entry.name = p.name === null ? undefined : cleanName(p.name);
+            }
+            if ('size' in p) {
+                if (p.size !== null && !isTileSize(p.size)) {
+                    throw new Error(t('Invalid size'));
+                }
+                entry.size = p.size || '1x1';
+            }
+            if ('roomId' in p) {
+                entry.roomId = typeof p.roomId === 'string' && p.roomId ? p.roomId : undefined;
+            }
+            if ('favorite' in p || !entry.roomId) {
+                // Ohne Raum bleibt die Kachel auf der Startseite
+                const favorite = !!(p.favorite ?? entry.favorite) || !entry.roomId;
+                if (favorite && !entry.favorite) {
+                    entry.favoriteOrder = nextFavoriteOrder(o);
+                }
+                entry.favorite = favorite || undefined;
+                if (!favorite) {
+                    // Sonst hätte sie beim nächsten Favorisieren noch die alte Stelle
+                    entry.favoriteOrder = undefined;
+                }
+            }
+            if ('hidden' in p) {
+                entry.hidden = p.hidden ? true : undefined;
+            }
+            if ('settings' in p) {
+                entry.settings = p.settings === null ? undefined : cleanSettings(p.settings);
+            }
+            break;
+        }
+        case 'deleteTile':
+            if (tileOf(o, edit.id)) {
+                delete o.tiles![edit.id];
+            }
+            break;
         case 'roomOrder':
             idList(edit.ids).forEach((id, index) => {
                 entryOf(o.rooms, id).order = index;
@@ -322,6 +557,12 @@ export function applyEdit(current: SvOverrides, edit: SvEdit): SvOverrides {
             for (const entry of Object.values(o.devices)) {
                 if (entry.roomId === edit.id) {
                     delete entry.roomId;
+                }
+            }
+            // Kacheln dieses Raums bleiben auf der Startseite
+            for (const tile of Object.values(o.tiles || {})) {
+                if (tile.roomId === edit.id) {
+                    delete tile.roomId;
                 }
             }
             break;
@@ -372,39 +613,6 @@ export function applyEdit(current: SvOverrides, edit: SvEdit): SvOverrides {
             }
             views[edit.view] = layout;
             o.ui = { ...o.ui, views };
-            break;
-        }
-        case 'widget': {
-            const widget = parseWidget(edit.widget);
-            if (!widget) {
-                throw new Error(t('Invalid card'));
-            }
-            const widgets = [...(o.ui?.widgets || [])];
-            const index = widgets.findIndex(w => w.id === widget.id);
-            if (index >= 0) {
-                widgets[index] = widget;
-            } else if (widgets.length >= MAX_WIDGETS) {
-                throw new Error(t('No more than {n} cards are possible', { n: MAX_WIDGETS }));
-            } else {
-                widgets.push(widget);
-            }
-            o.ui = { ...o.ui, widgets };
-            break;
-        }
-        case 'removeWidget': {
-            const key = `${WIDGET_KEY_PREFIX}${edit.id}`;
-            const views: Record<string, SvViewLayout> = {};
-            // Auch aus Reihenfolge, ausgeblendeten Bereichen und Breiten aller Ansichten entfernen
-            for (const [view, layout] of Object.entries(o.ui?.views || {})) {
-                const widths = { ...layout.widths };
-                delete widths[key];
-                views[view] = {
-                    order: layout.order?.filter(k => k !== key),
-                    hidden: layout.hidden?.filter(k => k !== key),
-                    widths,
-                };
-            }
-            o.ui = { ...o.ui, views, widgets: (o.ui?.widgets || []).filter(w => w.id !== edit.id) };
             break;
         }
         default:
@@ -467,11 +675,23 @@ export function applyOverrides(model: SvModel, overrides: SvOverrides, editable:
             favoriteOrder: o.favorite ? o.favoriteOrder : undefined,
             originalName: o.name ? d.name : undefined,
             originalRoomId: roomId !== d.roomId ? d.roomId : undefined,
+            size: deviceSize(o.size),
         };
     });
 
     rooms.sort(byOrder(r => overrides.rooms[r.id]?.order));
     devices.sort(byOrder(d => overrides.devices[d.id]?.order));
 
-    return { ...model, rooms, devices, editable, ui: overrides.ui || {} };
+    // Kachel in einem Raum, den es nicht mehr gibt: bleibt auf der Startseite
+    const tiles: SvTile[] = Object.entries(overrides.tiles || {})
+        .map(([id, tile]): SvTile => {
+            const roomId = tile.roomId && roomIds.has(tile.roomId) ? tile.roomId : undefined;
+            return { ...tile, id, roomId, favorite: tile.favorite || !roomId || undefined };
+        })
+        .sort(
+            (a, b) =>
+                (a.order ?? Number.MAX_SAFE_INTEGER) - (b.order ?? Number.MAX_SAFE_INTEGER) || a.id.localeCompare(b.id),
+        );
+
+    return { ...model, rooms, devices, ...(tiles.length && { tiles }), editable, ui: overrides.ui || {} };
 }

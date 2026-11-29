@@ -1,6 +1,6 @@
 {
   "name": "iobroker.smartvis",
-  "version": "0.19.2",
+  "version": "0.20.0",
   "description": "Self-configuring, mobile-first visualization for ioBroker",
   "author": {
     "name": "Exc3pt10n",
@@ -47,13 +47,13 @@
   },
   "dependencies": {
     "@iobroker/adapter-core": "^3.4.3",
-    "@iobroker/type-detector": "^6.2.0",
-    "@iobroker/web-components": "^0.8.0",
-    "ws": "^8.18.0"
+    "@iobroker/type-detector": "^6.2.0"
   },
   "devDependencies": {
     "@iobroker/eslint-config": "^2.3.4",
+    "@iobroker/socket-client": "^5.7.0",
     "@iobroker/testing": "^6.3.3",
+    "@iobroker/web-components": "^0.8.0",
     "@types/iobroker": "npm:@iobroker/types@^7.0.7",
     "@types/node": "^22.15.0",
     "@types/react": "^19.1.0",
@@ -64,6 +64,7 @@
     "react-dom": "^19.1.0",
     "tsx": "^4.19.3",
     "typescript": "~5.8.3",
-    "vite": "^6.3.0"
+    "vite": "^6.3.0",
+    "ws": "^8.23.1"
   }
 }

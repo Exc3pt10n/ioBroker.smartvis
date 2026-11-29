@@ -5,7 +5,7 @@ import type { SvLanguage } from './i18n';
  * Änderungen hier betreffen beide Seiten – PROTOCOL_VERSION erhöhen, wenn inkompatibel.
  */
 
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
 
 /** Woher stammt eine Raumzuordnung? enum = ioBroker-Aufzählung, adapter = z. B. Hue-Raum, name = aus dem Gerätenamen */
 export type RoomSource = 'enum' | 'adapter' | 'name';
@@ -63,6 +63,11 @@ export interface SvStateRef {
     write: boolean;
     /** Nur Anzeige-Indikator (Batterie, Erreichbarkeit …) */
     indicator?: boolean;
+    /**
+     * Energiefluss aus dem negativen Teil eines vorzeichenbehafteten Werts, z. B. Entladen aus der Batterieleistung
+     * (+ laden, − entladen) – derselbe State wie das Laden, mit umgekehrtem Vorzeichen gelesen
+     */
+    negate?: boolean;
     /** Verlauf vorhanden (sql/history/influxdb) */
     history?: SvHistoryRef;
 }
@@ -91,6 +96,8 @@ export interface SvDevice {
     /** Name/Raum laut Erkennung, falls der Nutzer sie geändert hat */
     originalName?: string;
     originalRoomId?: string | null;
+    /** Größe der Kachel im Raster (ohne Angabe 1x1), siehe tileGrid.ts */
+    size?: SvTileSize;
 }
 
 /** Leistungsflüsse eines Energiesystems (je Richtung ein State, Werte ≥ 0) */
@@ -163,6 +170,8 @@ export interface SvEnergySystem {
     name: string;
     adapter: string;
     flows: SvEnergyFlows;
+    /** Name des Netz-Knotens, wenn es nicht das öffentliche Netz ist (z. B. Landstrom eines Boots); übersetzt */
+    gridName?: string;
     /** Aufteilung der PV-Leistung auf mehrere Erzeuger (z. B. Q.HOME + zweiter Wechselrichter); Name im Ref */
     pvParts?: SvStateRef[];
     battery?: {
@@ -311,6 +320,14 @@ export interface SvCamera {
     pictureUsable?: boolean;
     /** Taste "aktuelles Bild aufnehmen" (eufy-next: weckt Akku-Kameras) */
     pictureRefresh?: SvStateRef;
+    /**
+     * Aktuelles Bild über web, Pfad ab der Wurzel von web ("/frigate.0/cockpit/snapshot.jpg", Web-Erweiterung von
+     * frigate). Die Apps laden es regelmäßig neu; scheitert das (Erweiterung nicht in dieser web-Instanz), bleibt
+     * es beim Ereignisbild.
+     */
+    frameUrl?: string;
+    /** Livebild als MJPEG über web, Pfad ab der Wurzel von web ("/frigate.0/cockpit/stream.mjpeg") */
+    mjpegUrl?: string;
     /** Klingel gedrückt (Türklingel-Kameras) */
     ring?: SvStateRef;
     /** Fahrzeug erkannt */
@@ -466,6 +483,43 @@ export interface SvDeviceOverride {
     order?: number;
     /** Position innerhalb der Favoriten */
     favoriteOrder?: number;
+    /** Größe der Kachel, z. B. "2x1" */
+    size?: SvTileSize;
+}
+
+/** Größe einer Kachel im Raster: Spalten x Zeilen, je 1–4 (z. B. "2x1"); siehe src/shared/tileGrid.ts */
+export type SvTileSize = `${number}x${number}`;
+
+/** Werte der Einstellungen einer Web-Component (Namen laut Manifest) */
+export type SvTileSettings = Record<string, string | number | boolean>;
+
+/**
+ * Kachel mit einer Web-Component eines anderen Adapters (common.webComponents, Vertrag `@iobroker/web-components`).
+ * Liegt in einem Raum (Bereich "Kacheln") und/oder als Favorit auf der Startseite.
+ */
+export interface SvTileOverride {
+    /** Adapter, der die Komponente mitbringt, z. B. "flow" */
+    adapter: string;
+    /** Name des Custom Elements laut Manifest, z. B. "flow-diagram" */
+    tag: string;
+    /** Eigener Name; ohne Angabe der Name der Komponente */
+    name?: string;
+    size: SvTileSize;
+    /** Raum; ohne Angabe nur auf der Startseite (dann immer Favorit) */
+    roomId?: string;
+    favorite?: boolean;
+    hidden?: boolean;
+    /** Position im Raum */
+    order?: number;
+    /** Position in den Favoriten (gemeinsam mit den Geräten) */
+    favoriteOrder?: number;
+    settings?: SvTileSettings;
+}
+
+/** Web-Component-Kachel im Model */
+export interface SvTile extends SvTileOverride {
+    /** Stabile ID, beginnt mit "tile:" */
+    id: string;
 }
 
 export interface SvRoomOverride {
@@ -484,50 +538,6 @@ export interface SvUiSettings {
     hideNoRoomHint?: boolean;
     /** Anordnung der Bereiche je Ansicht (z. B. "energy", "home.main") */
     views?: Record<string, SvViewLayout>;
-    /** Karten mit Web-Components anderer Adapter (Startseite) */
-    widgets?: SvWidget[];
-}
-
-/** Wert einer Einstellung einer Web-Component */
-export type SvWidgetSetting = string | number | boolean;
-
-/**
- * Karte mit einer Web-Component eines anderen Adapters (@iobroker/web-components), z. B. ein echarts-Diagramm.
- * Reihenfolge, Ausblenden und Breite laufen über die Anordnung der Ansicht (Schlüssel "wc.<id>").
- */
-export interface SvWidget {
-    /** Stabile Kennung, z. B. "w1a2b3c4d" */
-    id: string;
-    /** Adapter, der die Komponente mitbringt, z. B. "echarts" */
-    adapter: string;
-    /** Name des Custom Elements, z. B. "iob-echarts-chart" */
-    tag: string;
-    /** Überschrift der Karte (optional) */
-    title?: string;
-    /** Höhe in px (sonst die Wunschgröße der Komponente) */
-    height?: number;
-    /** Werte der Einstellungen laut Manifest */
-    settings: Record<string, SvWidgetSetting>;
-}
-
-export const WIDGET_KEY_PREFIX = 'wc.';
-export const WIDGET_MIN_HEIGHT = 80;
-export const WIDGET_MAX_HEIGHT = 1200;
-
-/** Text in einer oder mehreren Sprachen (wie common.name) */
-export type SvText = string | Record<string, string>;
-
-/** Web-Component eines installierten Adapters (Kurzform des Manifests; das Manifest lädt die App bei Bedarf) */
-export interface SvWebComponent {
-    adapter: string;
-    tag: string;
-    name: SvText;
-    description?: SvText;
-    /** URL des Manifests, z. B. "adapter/echarts/webcomponents/echarts-chart.json" (relativ zur App) */
-    manifestUrl: string;
-    /** URL des Bildes (relativ zur App) */
-    icon?: string;
-    size?: { width: number; height: number; noResize?: boolean };
 }
 
 /** Breite einer Karte im Desktop-Raster */
@@ -546,6 +556,8 @@ export interface SvOverrides {
     version: 1;
     devices: Record<string, SvDeviceOverride>;
     rooms: Record<string, SvRoomOverride>;
+    /** Web-Component-Kacheln nach ID */
+    tiles?: Record<string, SvTileOverride>;
     ui?: SvUiSettings;
 }
 
@@ -589,7 +601,24 @@ export type SvEdit =
     | { kind: 'device'; id: string; patch: { [K in keyof SvDeviceOverride]?: SvDeviceOverride[K] | null } }
     | { kind: 'room'; id: string; patch: { [K in keyof SvRoomOverride]?: SvRoomOverride[K] | null } }
     | { kind: 'deviceOrder'; ids: string[] }
+    /** Reihenfolge der Favoriten: Geräte und Kacheln gemeinsam */
     | { kind: 'favoriteOrder'; ids: string[] }
+    /** Web-Component-Kachel anlegen (die ID vergibt der Adapter) */
+    | {
+          kind: 'createTile';
+          tile: Pick<SvTileOverride, 'adapter' | 'tag' | 'size' | 'name' | 'roomId' | 'favorite' | 'settings'>;
+      }
+    /** Web-Component-Kachel ändern; null löscht ein Feld (roomId: null = nur Startseite) */
+    | {
+          kind: 'tile';
+          id: string;
+          patch: {
+              [K in 'name' | 'size' | 'roomId' | 'favorite' | 'hidden' | 'settings']?: SvTileOverride[K] | null;
+          };
+      }
+    | { kind: 'deleteTile'; id: string }
+    /** Reihenfolge der Kacheln im Bereich "Kacheln" eines Raums */
+    | { kind: 'tileOrder'; ids: string[] }
     | { kind: 'roomOrder'; ids: string[] }
     | { kind: 'createRoom'; name: string; /** Gerät gleich in den neuen Raum verschieben */ deviceId?: string }
     | { kind: 'deleteRoom'; id: string }
@@ -604,10 +633,7 @@ export type SvEdit =
           /** Breite einer Karte setzen (null = Standard); widths: null setzt alle zurück */
           width?: { key: string; width: SvCardWidth | null };
           widths?: null;
-      }
-    /** Karte mit Web-Component anlegen oder ändern (gleiche id) */
-    | { kind: 'widget'; widget: SvWidget }
-    | { kind: 'removeWidget'; id: string };
+      };
 
 /** Szene einer Hue-Gruppe (Knopf-State, wird mit true ausgelöst) */
 export interface SvScene {
@@ -654,6 +680,17 @@ export interface SvInstanceStatus {
     mode?: string;
     enabled: boolean;
     host?: string;
+    /**
+     * Kann als Web-Erweiterung in dieser web-Instanz laufen (z. B. "web.0", aus `native.webInstance`). Ob sie es
+     * gerade tut, entscheidet `runsInWeb()` (src/shared/instances.ts) nach den Werten.
+     */
+    webInstance?: string;
+    /** `<instance>.info.extension`, falls der Adapter ihn hat: true = läuft als Web-Erweiterung */
+    extension?: SvStateRef;
+    /** alive/connected der web-Instanz, für den Fall, dass sie als Web-Erweiterung läuft */
+    webAlive?: SvStateRef;
+    webConnected?: SvStateRef;
+    /** Eigener Prozess */
     alive?: SvStateRef;
     /** Instanz ist mit dem Host verbunden */
     connected?: SvStateRef;
@@ -714,6 +751,8 @@ export interface SvModel {
     weatherWarnings?: SvWeatherWarning[];
     /** Kameras und ihre Sicherheitsstationen */
     cameras?: SvCamera[];
+    /** Web-Component-Kacheln (ausgeblendete nur mit hidden markiert) */
+    tiles?: SvTile[];
     securityStations?: SvSecurityStation[];
     /** Zustand von ioBroker (Hosts, Instanzen) */
     system?: SvSystemStatus;
@@ -727,8 +766,8 @@ export interface SvModel {
     ui?: SvUiSettings;
     /** Eigenes Endgerät und andere Geräte mit eigenen Anpassungen */
     client?: SvClientInfo;
-    /** Web-Components der installierten Adapter; fehlt, wenn sie in der Instanz nicht erlaubt sind */
-    webComponents?: SvWebComponent[];
+    /** Web-Components anderer Adapter erlaubt (Instanz-Einstellung); sonst fehlen die Kacheln (tiles) */
+    webComponents?: boolean;
 }
 
 export interface SvStateValue {
@@ -743,7 +782,10 @@ export type ioBrokerValue = string | number | boolean | null;
 export interface SvDiagnosis {
     generatedAt: number;
     adapters: SvDiagnosisAdapter[];
-    /** Kanäle/Geräte mit bedienbaren oder Mess-Datenpunkten, aus denen keine Kachel wurde (höchstens 300) */
+    /**
+     * Kanäle/Geräte mit bedienbaren oder Mess-Datenpunkten, aus denen keine Kachel wurde (höchstens 300; die Zahl
+     * aller steht in adapters[].unmatched)
+     */
     unmatched: SvDiagnosisEntry[];
 }
 
@@ -777,59 +819,86 @@ export interface SvDiagnosisState {
     code?: string;
 }
 
-/** Nachrichten Server → Client */
-export type ServerMessage =
-    | { t: 'hello'; protocol: number; version: string }
-    | { t: 'model'; model: SvModel }
-    | { t: 'states'; states: Record<string, SvStateValue | null> }
-    | { t: 'error'; message: string }
-    | { t: 'history'; reqId: number; points: [number, number][]; error?: string }
-    | { t: 'diagnose'; reqId: number; report?: SvDiagnosis; error?: string }
-    /** Antwort auf eine Anfrage einer Web-Component */
-    | { t: 'wc'; reqId: number; result?: unknown; error?: string }
-    /** Geänderter State bzw. geändertes Objekt, das eine Web-Component abonniert hat */
-    | { t: 'wcState'; id: string; state: SvRawState | null }
-    | { t: 'wcObject'; id: string; obj: unknown };
+/**
+ * Die App läuft im web-Adapter (/smartvis/) und spricht über dessen Socket mit der Instanz:
+ * - Anmeldung: clientSubscribe mit diesem Nachrichtentyp und SvHello; die Antwort ist SvSubscribeAnswer.
+ *   Das Abo verwaltet js-controller: Lebenszeichen einer bekannten Anmeldung beantwortet es selbst (ohne Inhalt),
+ *   bleiben sie aus oder trennt sich der Socket, meldet es die App beim Adapter ab.
+ * - Pushes (ServerMessage): Instanz-Nachrichten ("im") dieses Typs, die web an genau diesen Socket zustellt
+ * - Anfragen (SvRequest): sendTo an die Instanz, Befehl = t, Antwort SvReply
+ */
+export const SV_MESSAGE_TYPE = 'smartvis';
 
-/** Nachrichten Client → Server */
-export type ClientMessage =
-    /** Anmeldung mit stabiler Geräte-Kennung (im Browser gespeichert) und Vorschlag für den Namen */
-    | { t: 'hello'; clientId: string; name?: string }
-    | { t: 'client'; request: SvClientAction }
-    | { t: 'set'; id: string; val: ioBrokerValue }
-    | { t: 'edit'; edit: SvEdit }
-    | { t: 'history'; reqId: number; id: string; range: SvHistoryRange }
-    /** Diagnose der Erkennung anfordern (Mehr → Erkennung) */
-    | { t: 'diagnose'; reqId: number }
-    /** Anfrage einer Web-Component (über die Socket-Nachbildung der App) */
-    | { t: 'wc'; reqId: number; request: SvWcRequest }
-    | { t: 'ping' };
-
-/** State, wie ihn eine Web-Component bekommt (wie ioBroker.State) */
-export interface SvRawState {
-    val: ioBrokerValue;
-    ack: boolean;
-    ts: number;
-    lc: number;
-    q?: number;
-    from?: string;
-    c?: string;
+/** Anmeldung der App */
+export interface SvHello {
+    /** Stabile Geräte-Kennung (im Browser gespeichert); ohne: gemeinsame Ausgangsbasis */
+    clientId?: string;
+    /** Vorschlag für den Namen des Endgeräts */
+    name?: string;
+    /** Lebenszeichen einer App, die das Model schon hat: nur bestätigen, außer die Sitzung ist unbekannt */
+    known?: boolean;
 }
 
-/**
- * Anfragen einer Web-Component. widget = Kennung der Karte; der Server erlaubt nur, was zu dieser Karte gehört.
- * Die Editor-Anfragen (find, editorSendTo) gehen nur im Bearbeiten-Modus.
- */
-export type SvWcRequest =
-    | { op: 'getState'; widget: string; id: string }
-    | { op: 'setState'; widget: string; id: string; val: ioBrokerValue; ack?: boolean }
-    | { op: 'getObject'; widget: string; id: string }
-    | { op: 'subscribeState'; widget: string; ids: string[] }
-    | { op: 'unsubscribeState'; widget: string; ids: string[] }
-    | { op: 'subscribeObject'; widget: string; ids: string[] }
-    | { op: 'unsubscribeObject'; widget: string; ids: string[] }
-    | { op: 'getHistory'; widget: string; id: string; options: Record<string, unknown> }
-    | { op: 'getObjectView'; widget: string; type: string; start?: string; end?: string }
-    | { op: 'sendTo'; widget: string; instance: string; command: string; data?: unknown }
-    | { op: 'find'; adapter: string; types?: string[]; root?: string; query: string }
-    | { op: 'editorSendTo'; adapter: string; tag: string; instance: string; command: string; data?: unknown };
+/** Antwort auf die Anmeldung */
+export interface SvWelcome {
+    protocol: number;
+    version: string;
+    /** Frist für Lebenszeichen in ms: kommt in dieser Zeit keines, beendet js-controller die Sitzung */
+    heartbeat?: number;
+    /** Geheimnis der Sitzung: kommt bei Anpassungen (edit, client) mit, damit sie diesem Endgerät gelten */
+    token?: string;
+    /** Fehlen bei einem Lebenszeichen einer bekannten Sitzung */
+    model?: SvModel;
+    states?: Record<string, SvStateValue | null>;
+}
+
+/** Antwort des Adapters auf clientSubscribe: Bestätigung für js-controller, dazu das Willkommen */
+export type SvSubscribeAnswer = ({ accepted: true } & SvWelcome) | { accepted: false; error?: string };
+
+/** Pushes Adapter → App */
+export type ServerMessage =
+    { t: 'model'; model: SvModel } | { t: 'states'; states: Record<string, SvStateValue | null> };
+
+/** Anfragen App → Adapter; jede bekommt eine SvReply */
+export type SvRequest =
+    | { t: 'set'; id: string; val: ioBrokerValue }
+    /** token: aus dem Willkommen der Sitzung; die Änderung gilt deren Endgerät */
+    | { t: 'edit'; token?: string; edit: SvEdit }
+    /** Verwaltung der Endgeräte-Anpassungen */
+    | { t: 'client'; token?: string; request: SvClientAction }
+    | { t: 'history'; id: string; range: SvHistoryRange }
+    /** Diagnose der Erkennung (Mehr → Erkennung) */
+    | { t: 'diagnose' };
+
+export interface SvReply {
+    error?: string;
+    /** Verlauf: Punkte [ts, wert] */
+    points?: [number, number][];
+    report?: SvDiagnosis;
+}
+
+/** Nur Entwicklungs-Server (npm run demo): alles über einen WebSocket unter ./ws */
+export type DevClientMessage =
+    | ({ t: 'hello' } & SvHello)
+    | { t: 'req'; reqId: number; req: SvRequest }
+    /** Socket-Ersatz für Web-Components in der Demo (an Stelle des Sockets von web) */
+    | { t: 'socket'; reqId: number; op: DevSocketOp; args: unknown[] };
+
+export type DevServerMessage =
+    | ServerMessage
+    | { t: 'welcome'; welcome: SvWelcome }
+    | { t: 'reply'; reqId: number; reply: SvReply }
+    | { t: 'socketReply'; reqId: number; result?: unknown; error?: string }
+    /** Geänderter State, den eine Web-Component in der Demo abonniert hat */
+    | { t: 'socketState'; id: string; state: unknown };
+
+/** Was der Socket-Ersatz der Demo kann (Ausschnitt aus WebComponentSocket) */
+export type DevSocketOp =
+    | 'getState'
+    | 'setState'
+    | 'getObject'
+    | 'getObjectView'
+    | 'subscribeState'
+    | 'unsubscribeState'
+    | 'getHistory'
+    | 'sendTo';

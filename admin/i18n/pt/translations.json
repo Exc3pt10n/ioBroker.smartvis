@@ -1,19 +1,18 @@
 {
     "Web server": "Servidor web",
-    "IP address": "Endereço IP",
-    "Port": "Porta",
+    "SmartVis runs in the web adapter: open http://<ioBroker>:<web port>/smartvis/. Login and user rights are those of the web instance.": "O SmartVis funciona no adaptador web: abra http://<ioBroker>:<porta web>/smartvis/. O início de sessão e as permissões de utilizador são os da instância web.",
     "Automatic discovery": "Deteção automática",
     "Rediscovery after object change (seconds)": "Nova deteção após alteração de objetos (segundos)",
-    "Ignored adapters (comma-separated)": "Adaptadores ignorados (separados por vírgulas)",
-    "These adapters are skipped during discovery": "Estes adaptadores são ignorados na deteção",
+    "Ignored adapters": "Adaptadores ignorados",
+    "These adapters are skipped during discovery. Type the name of an adapter and press Enter": "Estes adaptadores são ignorados na deteção. Introduza o nome de um adaptador e prima Enter",
     "User interface": "Interface",
     "Allow edit mode": "Permitir modo de edição",
-    "Rename, hide, move and mark favourites in the app. As long as there is no login, anyone on the network can save customisations.": "Mudar o nome, ocultar, mover e marcar favoritos na app. Enquanto não houver início de sessão, qualquer pessoa na rede pode guardar personalizações.",
+    "Rename, hide, move and mark favourites in the app. Without a login in the web adapter, anyone on the network can save customisations.": "Mudar o nome, ocultar, mover e marcar favoritos na aplicação. Sem início de sessão no adaptador web, qualquer pessoa na rede pode guardar personalizações.",
     "Language": "Idioma",
     "User interface and generated device names": "Interface e nomes de dispositivos gerados",
     "System language": "Idioma do sistema",
     "Deutsch": "Deutsch",
     "English": "English",
     "Allow web components of other adapters": "Permitir componentes web de outros adaptadores",
-    "Cards with charts, maps, calendars and more from other adapters (e.g. echarts). Their code runs in the app and can read and switch the states chosen in a card and everything of its own adapter. As long as there is no login, anyone on the network can use them.": "Cartões com gráficos, mapas, calendários e mais de outros adaptadores (p. ex. echarts). O seu código é executado na aplicação e pode ler e comutar os estados escolhidos num cartão e tudo do próprio adaptador. Enquanto não houver login, qualquer pessoa na rede pode usá-los."
+    "Tiles with charts, maps, calendars and more from other adapters (e.g. echarts), in rooms and on the home page. Their code runs in the app with the rights of the user logged in to web.": "Mosaicos com gráficos, mapas, calendários e mais de outros adaptadores (p. ex. echarts), nas divisões e na página inicial. O seu código é executado na aplicação com as permissões do utilizador com sessão iniciada no web."
 }

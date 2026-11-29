@@ -1,19 +1,18 @@
 {
     "Web server": "Web 服务器",
-    "IP address": "IP 地址",
-    "Port": "端口",
+    "SmartVis runs in the web adapter: open http://<ioBroker>:<web port>/smartvis/. Login and user rights are those of the web instance.": "SmartVis 运行在 web 适配器中：打开 http://<ioBroker>:<web 端口>/smartvis/。登录和用户权限沿用 web 实例的设置。",
     "Automatic discovery": "自动发现",
     "Rediscovery after object change (seconds)": "对象变更后重新发现（秒）",
-    "Ignored adapters (comma-separated)": "忽略的适配器（逗号分隔）",
-    "These adapters are skipped during discovery": "发现设备时跳过这些适配器",
+    "Ignored adapters": "忽略的适配器",
+    "These adapters are skipped during discovery. Type the name of an adapter and press Enter": "发现设备时跳过这些适配器。输入适配器名称后按回车键",
     "User interface": "界面",
     "Allow edit mode": "允许编辑模式",
-    "Rename, hide, move and mark favourites in the app. As long as there is no login, anyone on the network can save customisations.": "在应用中重命名、隐藏、移动和设置收藏。在没有登录功能之前，网络中的任何人都可以保存自定义设置。",
+    "Rename, hide, move and mark favourites in the app. Without a login in the web adapter, anyone on the network can save customisations.": "在应用中重命名、隐藏、移动和标记收藏。如果 web 适配器未启用登录，网络中的任何人都可以保存自定义设置。",
     "Language": "语言",
     "User interface and generated device names": "界面和生成的设备名称",
     "System language": "系统语言",
     "Deutsch": "Deutsch",
     "English": "English",
     "Allow web components of other adapters": "允许其他适配器的 Web 组件",
-    "Cards with charts, maps, calendars and more from other adapters (e.g. echarts). Their code runs in the app and can read and switch the states chosen in a card and everything of its own adapter. As long as there is no login, anyone on the network can use them.": "来自其他适配器（例如 echarts）的图表、地图、日历等卡片。它们的代码在应用中运行，可以读取和切换卡片中所选的状态以及其适配器的所有内容。在没有登录功能之前，网络中的任何人都可以使用它们。"
+    "Tiles with charts, maps, calendars and more from other adapters (e.g. echarts), in rooms and on the home page. Their code runs in the app with the rights of the user logged in to web.": "来自其他适配器（例如 echarts）的图表、地图、日历等磁贴，可放在房间和主页上。它们的代码在应用中以登录 web 的用户权限运行。"
 }

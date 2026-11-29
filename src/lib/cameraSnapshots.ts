@@ -76,11 +76,6 @@ export class CameraSnapshots {
         return ts ? { url: `/files/${this.namespace}/${DIR}/${fileName(cameraId)}`, ts } : undefined;
     }
 
-    /** Darf der Pfad ausgeliefert werden? Nur gespeicherte Standbilder */
-    hasPicture(path: string): boolean {
-        return Object.keys(this.taken).some(id => this.snapshot(id)?.url === path);
-    }
-
     /** Anfangswert nach dem Abonnieren (läuft schon ein Stream?) */
     initial(id: string, value: SvStateValue | null | undefined): void {
         this.onState(id, value);

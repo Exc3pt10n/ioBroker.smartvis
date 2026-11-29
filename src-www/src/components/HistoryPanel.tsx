@@ -4,7 +4,7 @@ import type { SvHistoryRange, SvStateRef } from '../../../src/shared/protocol';
 import { connection } from '../connection';
 import { motionAllowed } from '../motion';
 import { HistoryChart, formatNumber, type ChartLine } from './HistoryChart';
-import { RANGE_MS, clipToRange, timeWeightedAverage } from '../../../src/shared/series';
+import { RANGE_MS, clipToRange, signedPart, timeWeightedAverage } from '../../../src/shared/series';
 
 export interface HistorySeries {
     key: string;
@@ -90,7 +90,11 @@ export function HistoryPanel({
     }
     const unit = current.ref.history.unit || current.ref.unit;
     const start = load.status === 'ok' ? load.end - RANGE_MS[range] : 0;
-    const points = load.status === 'ok' ? clipToRange(load.points, start, load.end) : [];
+    // Laden und Entladen aus einem State (+/−): jede Linie zeigt nur ihren Teil
+    const negated = new Set([current.ref, ...extra.map(e => e.ref)].filter(r => r.negate).map(r => r.history!.id));
+    const part = (ref: SvStateRef, pts: [number, number][]): [number, number][] =>
+        signedPart(pts, !!ref.negate, negated.has(ref.history!.id));
+    const points = load.status === 'ok' ? part(current.ref, clipToRange(load.points, start, load.end)) : [];
     const values = points.map(p => p[1]);
     // Ø zeitgewichtet: ein Wert zählt so lange, bis der nächste kommt (nicht je Messpunkt)
     const stats = values.length
@@ -105,7 +109,7 @@ export function HistoryPanel({
             ? extra.map((e, i) => ({
                   label: e.label,
                   color: e.color,
-                  points: clipToRange(load.others[i] || [], start, load.end),
+                  points: part(e.ref, clipToRange(load.others[i] || [], start, load.end)),
               }))
             : [];
     const statsOf = (pts: [number, number][]): string => {

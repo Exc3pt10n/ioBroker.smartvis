@@ -11,5 +11,6 @@
         "isolatedModules": true,
         "types": ["vite/client", "iobroker"]
     },
-    "include": ["src", "../src/shared"]
+    "include": ["src", "../src/shared"],
+    "exclude": ["../src/shared/**/*.test.ts"]
 }

@@ -47,7 +47,9 @@ export function DiagnosisCard(): React.JSX.Element {
     };
 
     const devices = report?.adapters.reduce((n, a) => n + a.devices, 0) ?? 0;
-    const missing = report?.unmatched.length ?? 0;
+    // Alle Kanäle ohne Kachel; die Liste hat höchstens 300 davon
+    const missing = report?.adapters.reduce((n, a) => n + a.unmatched, 0) ?? 0;
+    const listed = report?.unmatched.length ?? 0;
 
     return (
         <section className="card diag">
@@ -98,10 +100,15 @@ export function DiagnosisCard(): React.JSX.Element {
                             ))}
                         </tbody>
                     </table>
-                    {missing > 0 && (
+                    {listed > 0 && (
                         <details className="info__details">
                             <summary>
-                                {t('Channels without tile')} ({missing})
+                                {listed < missing
+                                    ? t('Channels without tile (first {shown} of {total})', {
+                                          shown: listed,
+                                          total: missing,
+                                      })
+                                    : `${t('Channels without tile')} (${listed})`}
                             </summary>
                             <ul className="diag__list">
                                 {report.unmatched.map(e => (

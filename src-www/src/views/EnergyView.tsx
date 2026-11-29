@@ -10,7 +10,7 @@ import { WallboxCard } from '../components/WallboxCard';
 import { CustomSections, type SectionDef } from '../components/CustomSections';
 import { EditBanner, EditButton } from '../components/EditButton';
 import { useConnection } from '../connection';
-import { kwh, num, snapshot } from '../energy';
+import { kwh, minutes, snapshot } from '../energy';
 
 /** Auf dem Handy aufgeklappte Bereiche (für die Sitzung gemerkt) */
 const openedOnPhone = new Set<string>();
@@ -54,7 +54,7 @@ export function EnergyView(): React.JSX.Element {
         has(f?.gridImport)
             ? {
                   key: 'grid',
-                  label: t('Grid'),
+                  label: main.gridName || t('Grid'),
                   lineLabel: t('Import'),
                   ref: f.gridImport,
                   color: 'var(--chart-grid-import)',
@@ -65,7 +65,7 @@ export function EnergyView(): React.JSX.Element {
               }
             : has(f?.gridExport) && {
                   key: 'grid',
-                  label: t('Grid'),
+                  label: main.gridName || t('Grid'),
                   ref: f.gridExport,
                   color: 'var(--chart-grid-export)',
                   zeroBased: true,
@@ -121,8 +121,7 @@ export function EnergyView(): React.JSX.Element {
         ...model.energy.flatMap((system): SectionDef[] => {
             // Wallboxen fließen in das erste Energiesystem ein
             const flow = snapshot(system, states, system === model.energy[0] ? model.wallboxes : []);
-            const value = (ref: SvStateRef | undefined): number | undefined => num(ref, states);
-            const remaining = value(system.battery?.remaining);
+            const remaining = minutes(system.battery?.remaining, states);
             const offline = system.connected && states[system.connected.id]?.val === false;
             const suffix = multi ? ` (${system.name})` : '';
             return [

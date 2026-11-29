@@ -6,7 +6,9 @@ import { useOpenDetail } from '../detail';
 import { moved, useEditing } from '../editing';
 import { useRef } from 'react';
 import { MoveButtons } from './EditButton';
-import { DragHandle, useSortable } from './SortableGrid';
+import { DragHandle, useSortable, useTileCell } from './SortableGrid';
+import { QuickControls } from './QuickControls';
+import { quickKind } from '../tileSizes';
 import { autoStateInfo, shutterForDevice } from '../shutters';
 import { isLight } from '../rooms';
 import { onlyBatteryWarning } from '../battery';
@@ -66,6 +68,9 @@ export function DeviceTile({
     const pending = action ? states[action.state.id]?.ack === false : false;
 
     const openDetail = useOpenDetail();
+    // Breite Kachel (ab 2 Spalten): Schnellbedienung neben Name und Wert
+    const cell = useTileCell();
+    const quick = cell && cell.w >= 2 ? quickKind(device) : undefined;
     const sort = useSortable();
     const dragging = sort?.dragId === device.id;
     // Langes Drücken öffnet die Details; ohne Tap-Aktion öffnet schon ein normaler Tap
@@ -100,7 +105,7 @@ export function DeviceTile({
 
     return (
         <div
-            className={`tile-wrap${device.hidden ? ' is-hidden' : ''}${editing ? ' is-editing' : ''}${dragging ? ' is-dragging' : ''}`}
+            className={`tile-wrap${quick ? ' tile-wrap--wide' : ''}${device.hidden ? ' is-hidden' : ''}${editing ? ' is-editing' : ''}${dragging ? ' is-dragging' : ''}`}
             data-sort-id={reorder ? device.id : undefined}
         >
             <button
@@ -160,6 +165,12 @@ export function DeviceTile({
                     </span>
                 )}
             </button>
+            {quick && !editing && (
+                <QuickControls
+                    device={device}
+                    kind={quick}
+                />
+            )}
             {editing && reorder && (
                 <DragHandle
                     id={device.id}

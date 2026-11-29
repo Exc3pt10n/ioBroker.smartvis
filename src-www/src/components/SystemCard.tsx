@@ -6,6 +6,7 @@ import type {
     SvStateValue,
     SvSystemStatus,
 } from '../../../src/shared/protocol';
+import { instanceState, runsInWeb, type InstanceState } from '../../../src/shared/instances';
 
 type States = Record<string, SvStateValue | null>;
 
@@ -48,28 +49,7 @@ function formatMb(mb: number | undefined): string {
         : `${Math.round(mb).toLocaleString(locale())} MB`;
 }
 
-export type InstanceState = 'running' | 'stopped' | 'disconnected' | 'disabled' | 'scheduled';
-
-/**
- * Zustand einer Instanz: Dienste (daemon) müssen laufen; geplante/einmalige Adapter laufen
- * nur zeitweise und gelten deshalb nicht als gestört.
- */
-export function instanceState(i: SvInstanceStatus, states: States): InstanceState {
-    if (!i.enabled) {
-        return 'disabled';
-    }
-    const alive = bool(i.alive, states);
-    if (i.mode && i.mode !== 'daemon') {
-        return alive ? 'running' : 'scheduled';
-    }
-    if (alive !== true) {
-        return 'stopped';
-    }
-    if (bool(i.connected, states) === false || bool(i.connection, states) === false) {
-        return 'disconnected';
-    }
-    return 'running';
-}
+export { instanceState, type InstanceState };
 
 const STATE_INFO: Record<InstanceState, { icon: string; label: string }> = {
     running: { icon: '🟢', label: t('running') },
@@ -182,7 +162,11 @@ function HostStatus({ host, states }: { host: SvHostStatus; states: States }): R
 
 /** Karte "ioBroker": Hosts (Auslastung, Versionen) und Zustand der Adapter-Instanzen */
 export function SystemCard({ system, states }: { system: SvSystemStatus; states: States }): React.JSX.Element {
-    const rated = system.instances.map(i => ({ instance: i, state: instanceState(i, states) }));
+    const rated = system.instances.map(i => ({
+        instance: i,
+        state: instanceState(i, states),
+        inWeb: runsInWeb(i, states),
+    }));
     const problems = rated.filter(r => r.state === 'stopped' || r.state === 'disconnected');
     const active = rated.filter(r => r.state !== 'disabled');
     const running = rated.filter(r => r.state === 'running' || r.state === 'scheduled');
@@ -209,11 +193,12 @@ export function SystemCard({ system, states }: { system: SvSystemStatus; states:
             </p>
             {problems.length > 0 && (
                 <ul className="instances instances--problems">
-                    {problems.map(({ instance, state }) => (
+                    {problems.map(({ instance, state, inWeb }) => (
                         <InstanceRow
                             key={instance.id}
                             instance={instance}
                             state={state}
+                            inWeb={inWeb}
                         />
                     ))}
                 </ul>
@@ -223,11 +208,12 @@ export function SystemCard({ system, states }: { system: SvSystemStatus; states:
                     {t('All instances')} ({rated.length})
                 </summary>
                 <ul className="instances">
-                    {rated.map(({ instance, state }) => (
+                    {rated.map(({ instance, state, inWeb }) => (
                         <InstanceRow
                             key={instance.id}
                             instance={instance}
                             state={state}
+                            inWeb={inWeb}
                         />
                     ))}
                 </ul>
@@ -236,7 +222,16 @@ export function SystemCard({ system, states }: { system: SvSystemStatus; states:
     );
 }
 
-function InstanceRow({ instance, state }: { instance: SvInstanceStatus; state: InstanceState }): React.JSX.Element {
+function InstanceRow({
+    instance,
+    state,
+    inWeb,
+}: {
+    instance: SvInstanceStatus;
+    state: InstanceState;
+    /** Läuft gerade als Web-Erweiterung: der Zustand ist der der web-Instanz */
+    inWeb: boolean;
+}): React.JSX.Element {
     const info = STATE_INFO[state];
     return (
         <li className={`instance instance--${state}`}>
@@ -251,6 +246,10 @@ function InstanceRow({ instance, state }: { instance: SvInstanceStatus; state: I
                 <span className="instance__id">
                     {instance.id}
                     {instance.version ? ` · ${instance.version}` : ''}
+                    {/* Kein eigener Prozess: der Zustand ist der der web-Instanz */}
+                    {inWeb && instance.webInstance
+                        ? ` · ${t('web extension in {instance}', { instance: instance.webInstance })}`
+                        : ''}
                 </span>
             </span>
             <span className="instance__state">

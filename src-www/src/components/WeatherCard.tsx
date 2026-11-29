@@ -1,3 +1,4 @@
+import { formatDuration } from '../../../src/shared/duration';
 import { locale, t } from '../../../src/shared/i18n';
 import { useEffect, useState } from 'react';
 import type { SvWeather, SvWeatherWarning } from '../../../src/shared/protocol';
@@ -12,7 +13,6 @@ import {
     fmt,
     forecastSnapshot,
     formatLux,
-    formatMinutes,
     serviceCondition,
     weatherSnapshot,
     windLabel,
@@ -120,7 +120,7 @@ export function WeatherCard({
     if (weather.sunshineToday) {
         details.push({
             label: t('Sun today'),
-            value: s.sunshineToday !== undefined ? formatMinutes(s.sunshineToday) : '–',
+            value: s.sunshineToday !== undefined ? formatDuration(s.sunshineToday) : '–',
         });
     }
     const pressure = weather.pressure ? Number(states[weather.pressure.id]?.val) : NaN;

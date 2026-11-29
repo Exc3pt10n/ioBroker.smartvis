@@ -337,11 +337,6 @@ export function windLabel(kmh: number): string {
     return t('Storm');
 }
 
-export function formatMinutes(min: number): string {
-    const m = Math.round(min);
-    return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`;
-}
-
 /** Helligkeit: 12.400 lx bzw. 85 lx */
 export function formatLux(lux: number | undefined): string {
     return lux === undefined ? '–' : `${Math.round(lux).toLocaleString(locale())} lx`;

@@ -15,6 +15,7 @@ export function Slider({
     onCommit,
     variant,
     trackColor,
+    compact,
 }: {
     label: string;
     value: number | undefined;
@@ -27,6 +28,8 @@ export function Slider({
     variant?: 'ct' | 'hue' | 'warm' | 'sat';
     /** Zielfarbe des Verlaufs (variant "sat": von Weiß bis zu dieser Farbe) */
     trackColor?: string;
+    /** Ohne Kopfzeile (in einer Kachel); Name und Wert bleiben für Screenreader am Regler */
+    compact?: boolean;
 }): React.JSX.Element {
     const [draft, setDraft] = useState<number | undefined>(undefined);
     const [dragging, setDragging] = useState(false);
@@ -57,7 +60,9 @@ export function Slider({
     const percent = max > min ? ((shown - min) / (max - min)) * 100 : 0;
 
     return (
-        <label className={`slider${pending ? ' slider--pending' : ''}${variant ? ` slider--${variant}` : ''}`}>
+        <label
+            className={`slider${pending ? ' slider--pending' : ''}${variant ? ` slider--${variant}` : ''}${compact ? ' slider--compact' : ''}`}
+        >
             <span className="slider__head">
                 <span>{label}</span>
                 <span className="slider__value">{value === undefined && !showDraft ? '–' : fmt(shown)}</span>
@@ -80,6 +85,7 @@ export function Slider({
                     setDraft(Number(e.target.value));
                 }}
                 aria-valuetext={fmt(shown)}
+                aria-label={compact ? label : undefined}
             />
         </label>
     );

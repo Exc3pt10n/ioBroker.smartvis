@@ -132,7 +132,7 @@ export function EnergyTotals({
         totals.home && { icon: '🏠', label: t('Consumption'), text: fmtEnergy(value(totals.home)) },
         (totals.gridImport || totals.gridExport) && {
             icon: '🔌',
-            label: t('Grid'),
+            label: system.gridName || t('Grid'),
             text: pair(totals.gridImport, t('imported'), totals.gridExport, t('exported')),
         },
         (totals.batteryCharge || totals.batteryDischarge) && {

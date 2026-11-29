@@ -2,8 +2,6 @@
 declare global {
     namespace ioBroker {
         interface AdapterConfig {
-            port: number;
-            bind: string;
             language: string;
             ignoreAdapters: string;
             rediscoverDelay: number;

@@ -1,0 +1,122 @@
+{
+    "description": "Test vectors for the SmartVis tile grid (src/shared/tileGrid.ts). Every implementation - web, Kotlin, Swift - must give these results.",
+    "columns": [
+        { "viewportWidth": 390, "gridWidth": 358, "columns": 2 },
+        { "viewportWidth": 599, "gridWidth": 1000, "columns": 2 },
+        { "viewportWidth": 600, "gridWidth": 568, "columns": 3 },
+        { "viewportWidth": 768, "gridWidth": 736, "columns": 4 },
+        { "viewportWidth": 1280, "gridWidth": 1000, "columns": 5 },
+        { "viewportWidth": 1024, "gridWidth": 170, "columns": 1 },
+        { "viewportWidth": 1024, "gridWidth": 100, "columns": 1 }
+    ],
+    "pack": [
+        {
+            "name": "single tile",
+            "columns": 2,
+            "sizes": ["1x1"],
+            "placements": [{ "x": 0, "y": 0, "w": 1, "h": 1 }]
+        },
+        {
+            "name": "small tiles fill rows",
+            "columns": 2,
+            "sizes": ["1x1", "1x1", "1x1"],
+            "placements": [
+                { "x": 0, "y": 0, "w": 1, "h": 1 },
+                { "x": 1, "y": 0, "w": 1, "h": 1 },
+                { "x": 0, "y": 1, "w": 1, "h": 1 }
+            ]
+        },
+        {
+            "name": "a later small tile fills the gap before a wide one",
+            "columns": 2,
+            "sizes": ["1x1", "2x1", "1x1"],
+            "placements": [
+                { "x": 0, "y": 0, "w": 1, "h": 1 },
+                { "x": 0, "y": 1, "w": 2, "h": 1 },
+                { "x": 1, "y": 0, "w": 1, "h": 1 }
+            ]
+        },
+        {
+            "name": "a wide tile is cut to the columns",
+            "columns": 2,
+            "sizes": ["4x1", "1x1"],
+            "placements": [
+                { "x": 0, "y": 0, "w": 2, "h": 1 },
+                { "x": 0, "y": 1, "w": 1, "h": 1 }
+            ]
+        },
+        {
+            "name": "small tiles beside a large one",
+            "columns": 4,
+            "sizes": ["2x2", "1x1", "1x1", "1x1", "1x1", "4x1"],
+            "placements": [
+                { "x": 0, "y": 0, "w": 2, "h": 2 },
+                { "x": 2, "y": 0, "w": 1, "h": 1 },
+                { "x": 3, "y": 0, "w": 1, "h": 1 },
+                { "x": 2, "y": 1, "w": 1, "h": 1 },
+                { "x": 3, "y": 1, "w": 1, "h": 1 },
+                { "x": 0, "y": 2, "w": 4, "h": 1 }
+            ]
+        },
+        {
+            "name": "a tall tile",
+            "columns": 3,
+            "sizes": ["1x2", "1x1", "1x1", "1x1", "1x1"],
+            "placements": [
+                { "x": 0, "y": 0, "w": 1, "h": 2 },
+                { "x": 1, "y": 0, "w": 1, "h": 1 },
+                { "x": 2, "y": 0, "w": 1, "h": 1 },
+                { "x": 1, "y": 1, "w": 1, "h": 1 },
+                { "x": 2, "y": 1, "w": 1, "h": 1 }
+            ]
+        },
+        {
+            "name": "two wide tiles leave a gap that a small one fills",
+            "columns": 3,
+            "sizes": ["2x1", "2x1", "1x1"],
+            "placements": [
+                { "x": 0, "y": 0, "w": 2, "h": 1 },
+                { "x": 0, "y": 1, "w": 2, "h": 1 },
+                { "x": 2, "y": 0, "w": 1, "h": 1 }
+            ]
+        },
+        {
+            "name": "mixed sizes",
+            "columns": 4,
+            "sizes": ["1x1", "3x2", "2x1", "1x1", "1x1"],
+            "placements": [
+                { "x": 0, "y": 0, "w": 1, "h": 1 },
+                { "x": 1, "y": 0, "w": 3, "h": 2 },
+                { "x": 0, "y": 2, "w": 2, "h": 1 },
+                { "x": 0, "y": 1, "w": 1, "h": 1 },
+                { "x": 2, "y": 2, "w": 1, "h": 1 }
+            ]
+        },
+        {
+            "name": "a tile taller than the rows beside it",
+            "columns": 2,
+            "sizes": ["1x1", "1x3", "2x1", "1x1"],
+            "placements": [
+                { "x": 0, "y": 0, "w": 1, "h": 1 },
+                { "x": 1, "y": 0, "w": 1, "h": 3 },
+                { "x": 0, "y": 3, "w": 2, "h": 1 },
+                { "x": 0, "y": 1, "w": 1, "h": 1 }
+            ]
+        },
+        {
+            "name": "one column",
+            "columns": 1,
+            "sizes": ["2x2", "1x1"],
+            "placements": [
+                { "x": 0, "y": 0, "w": 1, "h": 2 },
+                { "x": 0, "y": 2, "w": 1, "h": 1 }
+            ]
+        }
+    ],
+    "nearestSize": [
+        { "width": 180, "height": 110, "size": "1x1" },
+        { "width": 400, "height": 300, "size": "2x3" },
+        { "width": 800, "height": 120, "size": "4x1" },
+        { "width": 0, "height": 0, "size": "1x1" }
+    ]
+}
