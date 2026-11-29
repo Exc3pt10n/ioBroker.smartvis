@@ -96,7 +96,7 @@ Voraussetzungen: js-controller ≥ 6.0.11, Admin ≥ 7.6.20, Node.js ≥ 22.
 | IP-Adresse | `0.0.0.0` | Netzwerk-Interface des Webservers |
 | Port | `8099` | Aufruf: `http://<iobroker>:8099` |
 | Sprache | Systemsprache | Oberfläche und erzeugte Gerätenamen (Deutsch oder Englisch; auch für mehrsprachige Objektnamen) |
-| Neu-Erkennung | `10` s | Wartezeit nach Objektänderungen |
+| Neu-Erkennung | `10` s | Wartezeit nach Objektänderungen; spätestens 5 Minuten nach der ersten Änderung, auch wenn sich Objekte weiter ändern |
 | Ignorierte Adapter | `system,admin,…,iot` | Werden bei der Erkennung übersprungen |
 | Bearbeiten-Modus erlauben | an | Anpassungen aus der App speichern |
 | Web-Components anderer Adapter erlauben | aus | Karten mit Web-Components anderer Adapter auf der Startseite (siehe unten) |

@@ -21,3 +21,39 @@ export function rediscoverDelayMs(seconds: unknown): number {
     }
     return Math.round(Math.min(Math.max(value, 1), 3600) * 1000);
 }
+
+/**
+ * Längste Wartezeit einer Neu-Erkennung: Ändern sich Objekte ständig (z. B. alle paar Sekunden), würde eine reine
+ * Entprellung die Erkennung immer weiter verschieben und nie ausführen.
+ */
+export const REDISCOVER_MAX_WAIT_MS = 5 * 60_000;
+
+/**
+ * Entprellung mit Höchstwartezeit: Jeder Aufruf von {@link trigger} verschiebt die Aktion um `delay`, sie läuft aber
+ * spätestens `maxWait` (mindestens `delay`) nach dem ersten Aufruf, für den sie noch nicht gelaufen ist.
+ */
+export class Debounce {
+    private timer?: ioBroker.Timeout;
+    private first?: number;
+
+    constructor(
+        private readonly timers: Timers,
+        private readonly action: () => void,
+        private readonly now: () => number = Date.now,
+    ) {}
+
+    trigger(delay: number, maxWait: number): void {
+        const now = this.now();
+        this.first ??= now;
+        const deadline = this.first + Math.max(maxWait, delay);
+        const wait = Math.max(0, Math.min(delay, deadline - now));
+        if (this.timer) {
+            this.timers.clearTimeout(this.timer);
+        }
+        this.timer = this.timers.setTimeout(() => {
+            this.timer = undefined;
+            this.first = undefined;
+            this.action();
+        }, wait);
+    }
+}

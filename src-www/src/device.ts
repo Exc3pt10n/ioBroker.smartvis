@@ -113,10 +113,15 @@ export function formatValue(ref: SvStateRef | undefined, value: SvStateValue | n
         return ref.states[String(val)];
     }
     if (typeof val === 'boolean') {
-        if (
-            ['window', 'windowTilt', 'door'].some(kind => ref.role?.includes(kind)) ||
-            ref.role?.startsWith('sensor.')
-        ) {
+        const role = ref.role || '';
+        // Wasser-, Rauch- und CO-Melder: "offen" passt nicht
+        if (role.startsWith('sensor.alarm')) {
+            return val ? t('Alarm') : t('OK');
+        }
+        if (role.startsWith('sensor.motion')) {
+            return val ? t('Motion') : t('No motion');
+        }
+        if (['window', 'windowTilt', 'door'].some(kind => role.includes(kind)) || role.startsWith('sensor.')) {
             return val ? t('open') : t('closed');
         }
         return val ? t('on') : t('off');

@@ -55,7 +55,7 @@ The code of such a card comes from the other adapter and runs in the app. SmartV
 | IP address | `0.0.0.0` | Network interface of the web server |
 | Port | `8099` | Open `http://<iobroker>:8099` |
 | Language | system language | User interface and generated device names (German or English; also used for multilingual object names) |
-| Rediscovery after object change | `10` s | Delay after object changes |
+| Rediscovery after object change | `10` s | Delay after object changes; at the latest 5 minutes after the first change, even if objects keep changing |
 | Ignored adapters | `system,admin,…,iot` | Skipped during discovery |
 | Allow edit mode | on | Save customisations from the app |
 | Allow web components of other adapters | off | Cards with web components of other adapters on the home page (see above) |
@@ -70,6 +70,11 @@ See [DEVELOPMENT.md](DEVELOPMENT.md).
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+
+### 0.19.2 (2026-11-29)
+
+- (GermanBluefox) Water, smoke and CO detectors show "Alarm"/"OK" and motion sensors "Motion"/"No motion" instead of "open"/"closed"; windows, doors and other sensors are unchanged
+- (GermanBluefox) Rediscovery after object changes runs at the latest 5 minutes after the first change: on systems whose objects change every few seconds it never ran, so e.g. a newly enabled history only reached the app after a restart
 
 ### 0.19.1 (2026-11-29)
 
