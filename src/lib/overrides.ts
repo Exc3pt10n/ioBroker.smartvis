@@ -205,6 +205,33 @@ function prune(o: SvOverrides): SvOverrides {
     return o;
 }
 
+/** Schlüssel, die nie als Kennung eines Eintrags gelten (sonst träfe der Zugriff Object.prototype) */
+const RESERVED_KEYS: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype']);
+
+/** Kennung eines Geräts oder Raums aus einer Änderung */
+export function isEntryId(id: unknown): id is string {
+    return typeof id === 'string' && id.length > 0 && id.length <= 300 && !RESERVED_KEYS.has(id);
+}
+
+/** Eintrag einer Anpassungsliste holen bzw. anlegen – nur eigene Schlüssel, nie geerbte */
+function entryOf<T extends object>(map: Record<string, T>, id: unknown): T {
+    if (!isEntryId(id)) {
+        throw new Error(t('Invalid ID'));
+    }
+    if (!Object.hasOwn(map, id)) {
+        map[id] = {} as T;
+    }
+    return map[id];
+}
+
+/** Liste von Kennungen aus einer Änderung */
+function idList(ids: unknown): string[] {
+    if (!Array.isArray(ids) || !ids.every(isEntryId)) {
+        throw new Error(t('Invalid ID'));
+    }
+    return ids;
+}
+
 /**
  * Wendet eine Änderung aus dem Bearbeiten-Modus an (gibt neue Overrides zurück).
  * Wirft bei ungültigen Eingaben – der Server meldet den Fehler an die App.
@@ -213,7 +240,7 @@ export function applyEdit(current: SvOverrides, edit: SvEdit): SvOverrides {
     const o: SvOverrides = JSON.parse(JSON.stringify(current)) as SvOverrides;
     switch (edit.kind) {
         case 'device': {
-            const entry = (o.devices[edit.id] ||= {});
+            const entry = entryOf(o.devices, edit.id);
             const p = edit.patch;
             if ('name' in p) {
                 entry.name = p.name === null ? undefined : cleanName(p.name);
@@ -240,7 +267,7 @@ export function applyEdit(current: SvOverrides, edit: SvEdit): SvOverrides {
             break;
         }
         case 'room': {
-            const entry = (o.rooms[edit.id] ||= {});
+            const entry = entryOf(o.rooms, edit.id);
             const p = edit.patch;
             if ('name' in p) {
                 entry.name = p.name === null ? undefined : cleanName(p.name);
@@ -261,14 +288,14 @@ export function applyEdit(current: SvOverrides, edit: SvEdit): SvOverrides {
         case 'deviceOrder':
         case 'favoriteOrder': {
             const key = edit.kind === 'deviceOrder' ? 'order' : 'favoriteOrder';
-            edit.ids.forEach((id, index) => {
-                (o.devices[id] ||= {})[key] = index;
+            idList(edit.ids).forEach((id, index) => {
+                entryOf(o.devices, id)[key] = index;
             });
             break;
         }
         case 'roomOrder':
-            edit.ids.forEach((id, index) => {
-                (o.rooms[id] ||= {}).order = index;
+            idList(edit.ids).forEach((id, index) => {
+                entryOf(o.rooms, id).order = index;
             });
             break;
         case 'createRoom': {
@@ -277,17 +304,17 @@ export function applyEdit(current: SvOverrides, edit: SvEdit): SvOverrides {
                 throw new Error(t('Room name missing'));
             }
             let id = `custom.${slug(name) || 'raum'}`;
-            for (let n = 2; o.rooms[id]; n++) {
+            for (let n = 2; Object.hasOwn(o.rooms, id); n++) {
                 id = `custom.${slug(name)}-${n}`;
             }
             o.rooms[id] = { name, custom: true };
             if (edit.deviceId) {
-                (o.devices[edit.deviceId] ||= {}).roomId = id;
+                entryOf(o.devices, edit.deviceId).roomId = id;
             }
             break;
         }
         case 'deleteRoom': {
-            if (!o.rooms[edit.id]?.custom) {
+            if (!isEntryId(edit.id) || !Object.hasOwn(o.rooms, edit.id) || !o.rooms[edit.id].custom) {
                 throw new Error(t('Only rooms you created yourself can be deleted'));
             }
             delete o.rooms[edit.id];
@@ -300,7 +327,9 @@ export function applyEdit(current: SvOverrides, edit: SvEdit): SvOverrides {
             break;
         }
         case 'resetDevice':
-            delete o.devices[edit.id];
+            if (isEntryId(edit.id)) {
+                delete o.devices[edit.id];
+            }
             break;
         case 'ui': {
             const ui = { ...o.ui };

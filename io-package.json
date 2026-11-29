@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "smartvis",
-        "version": "0.19.0",
+        "version": "0.19.1",
         "news": {
+            "0.19.1": {
+                "en": "Security fix: customizations from the app can no longer use IDs such as \"__proto__\" that changed internal objects of the adapter (e.g. hid all devices until restart)",
+                "de": "Sicherheitskorrektur: Anpassungen aus der App können keine Kennungen wie „__proto__“ mehr nutzen, die interne Objekte des Adapters veränderten (z. B. alle Geräte bis zum Neustart ausblendeten)",
+                "ru": "Исправление безопасности: настройки из приложения больше не могут использовать идентификаторы вроде «__proto__», изменявшие внутренние объекты адаптера (например, скрывавшие все устройства до перезапуска)",
+                "pt": "Correção de segurança: as personalizações da aplicação já não podem usar IDs como \"__proto__\", que alteravam objetos internos do adaptador (p. ex. ocultavam todos os dispositivos até reiniciar)",
+                "nl": "Beveiligingscorrectie: aanpassingen uit de app kunnen geen ID's zoals \"__proto__\" meer gebruiken die interne objecten van de adapter wijzigden (bijv. alle apparaten tot een herstart verbergen)",
+                "fr": "Correctif de sécurité : les personnalisations de l'application ne peuvent plus utiliser des identifiants comme « __proto__ » qui modifiaient des objets internes de l'adaptateur (p. ex. masquaient tous les appareils jusqu'au redémarrage)",
+                "it": "Correzione di sicurezza: le personalizzazioni dall'app non possono più usare ID come \"__proto__\" che modificavano oggetti interni dell'adattatore (ad es. nascondevano tutti i dispositivi fino al riavvio)",
+                "es": "Corrección de seguridad: las personalizaciones de la aplicación ya no pueden usar ID como \"__proto__\", que modificaban objetos internos del adaptador (p. ej. ocultaban todos los dispositivos hasta reiniciar)",
+                "pl": "Poprawka bezpieczeństwa: dostosowania z aplikacji nie mogą już używać identyfikatorów takich jak „__proto__”, które zmieniały wewnętrzne obiekty adaptera (np. ukrywały wszystkie urządzenia do restartu)",
+                "uk": "Виправлення безпеки: налаштування із застосунку більше не можуть використовувати ідентифікатори на кшталт «__proto__», які змінювали внутрішні об'єкти адаптера (наприклад, приховували всі пристрої до перезапуску)",
+                "zh-cn": "安全修复：应用中的自定义设置不能再使用“__proto__”等标识符，这些标识符会更改适配器的内部对象（例如在重启前隐藏所有设备）"
+            },
             "0.19.0": {
                 "en": "Cards from other adapters: web components (e.g. echarts charts, weather, calendars) on the home page, off by default; each card only accesses the states chosen in its settings",
                 "de": "Karten aus anderen Adaptern: Web-Components (z. B. echarts-Diagramme, Wetter, Kalender) auf der Startseite, standardmäßig aus; jede Karte greift nur auf die in ihren Einstellungen gewählten Datenpunkte zu",
@@ -80,19 +93,6 @@
                 "pl": "Klimatyzatory Toshiba: tryb pracy działa także z toshiba-ac 0.2.0 i nowszym (tryb jako liczba); brakujące tłumaczenie w funkcjach klimatyzacji",
                 "uk": "Кондиціонери Toshiba: режим роботи працює і з toshiba-ac 0.2.0 та новіше (режим як число); відсутній переклад у функціях клімату",
                 "zh-cn": "东芝空调：运行模式也适用于 toshiba-ac 0.2.0 及更高版本（模式为数字）；补充了空调功能中缺失的翻译"
-            },
-            "0.17.0": {
-                "en": "User interface in English and German (follows the ioBroker system language, adjustable in the instance settings); log messages and object names in English; WebSocket only accepts connections from SmartVis itself; documentation for developers in DEVELOPMENT.md",
-                "de": "Oberfläche auf Englisch und Deutsch (folgt der Systemsprache von ioBroker, in den Instanz-Einstellungen änderbar); Log-Meldungen und Objektnamen auf Englisch; WebSocket nimmt nur Verbindungen von SmartVis selbst an; Hinweise für Entwickler in DEVELOPMENT.md",
-                "ru": "Интерфейс на английском и немецком языках (следует языку системы ioBroker, настраивается в экземпляре); сообщения журнала и имена объектов на английском; WebSocket принимает только соединения от самого SmartVis; документация для разработчиков в DEVELOPMENT.md",
-                "pt": "Interface em inglês e alemão (segue o idioma do sistema ioBroker, ajustável nas definições da instância); mensagens de registo e nomes de objetos em inglês; o WebSocket só aceita ligações do próprio SmartVis; documentação para programadores em DEVELOPMENT.md",
-                "nl": "Gebruikersinterface in het Engels en Duits (volgt de systeemtaal van ioBroker, instelbaar in de instantie); logberichten en objectnamen in het Engels; WebSocket accepteert alleen verbindingen van SmartVis zelf; documentatie voor ontwikkelaars in DEVELOPMENT.md",
-                "fr": "Interface en anglais et en allemand (suit la langue du système ioBroker, réglable dans l'instance) ; messages du journal et noms d'objets en anglais ; le WebSocket n'accepte que les connexions de SmartVis lui-même ; documentation pour les développeurs dans DEVELOPMENT.md",
-                "it": "Interfaccia in inglese e tedesco (segue la lingua di sistema di ioBroker, modificabile nell'istanza); messaggi di log e nomi degli oggetti in inglese; il WebSocket accetta solo connessioni da SmartVis stesso; documentazione per sviluppatori in DEVELOPMENT.md",
-                "es": "Interfaz en inglés y alemán (sigue el idioma del sistema de ioBroker, ajustable en la instancia); mensajes de registro y nombres de objetos en inglés; el WebSocket solo acepta conexiones del propio SmartVis; documentación para desarrolladores en DEVELOPMENT.md",
-                "pl": "Interfejs w języku angielskim i niemieckim (zgodnie z językiem systemu ioBroker, do zmiany w instancji); komunikaty dziennika i nazwy obiektów po angielsku; WebSocket przyjmuje tylko połączenia z samego SmartVis; dokumentacja dla programistów w DEVELOPMENT.md",
-                "uk": "Інтерфейс англійською та німецькою (відповідає мові системи ioBroker, змінюється в екземплярі); повідомлення журналу та назви об'єктів англійською; WebSocket приймає лише з'єднання від самого SmartVis; документація для розробників у DEVELOPMENT.md",
-                "zh-cn": "界面支持英语和德语（跟随 ioBroker 系统语言，可在实例设置中更改）；日志消息和对象名称为英语；WebSocket 仅接受来自 SmartVis 本身的连接；开发者文档见 DEVELOPMENT.md"
             }
         },
         "titleLang": {

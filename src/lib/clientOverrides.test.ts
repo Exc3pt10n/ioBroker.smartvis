@@ -98,3 +98,14 @@ describe('Anpassungen je Endgerät', () => {
 function emptyStoreWith(): ReturnType<typeof parseStore> {
     return parseStore(undefined);
 }
+
+describe('client overrides: reserved keys', () => {
+    it('does not treat inherited properties as devices', () => {
+        const store = parseStore(undefined);
+        expect(() => registerClient(store, 'constructor', 'x', 1)).to.throw();
+        expect(overridesFor(store, 'constructor')).to.equal(store.shared);
+        expect(() => applyClientAction(store, undefined, { action: 'copyFrom', id: 'constructor' })).to.throw();
+        expect(() => applyClientAction(store, undefined, { action: 'remove', id: 'prototype' })).to.throw();
+        expect(withOverrides(store, 'constructor', emptyOverrides()).clients).to.deep.equal({});
+    });
+});
