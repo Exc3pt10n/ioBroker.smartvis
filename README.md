@@ -92,6 +92,7 @@ See [DEVELOPMENT.md](DEVELOPMENT.md).
 - (Exc3pt10n) Alarm system of the adapter `alarm` as a security station: security mode At home (sharp inside), Away, Disarmed (also night rest and arming with delay as status) and burglary alarm
 - (Exc3pt10n) Security: detections and alarms also count when the state is a number above 0 (e.g. the number of persons a camera sees, an alarm type), not only `true`
 - (Exc3pt10n) Security: with a single security station, the mode line shows its name instead of "All cameras"
+- (Exc3pt10n) ioBroker card on the page More: instances that run as a web extension and end their own process for it (`native.webInstance`, e.g. `mcp`) no longer show "not running" but the state of their web instance; `info.extension` decides where an adapter has it (e.g. `rest-api`), and adapters that keep running next to their web extension (e.g. `frigate`) keep their own state and connection
 
 ### 0.19.2 (2026-11-29)
 

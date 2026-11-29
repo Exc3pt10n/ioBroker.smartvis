@@ -680,6 +680,17 @@ export interface SvInstanceStatus {
     mode?: string;
     enabled: boolean;
     host?: string;
+    /**
+     * Kann als Web-Erweiterung in dieser web-Instanz laufen (z. B. "web.0", aus `native.webInstance`). Ob sie es
+     * gerade tut, entscheidet `runsInWeb()` (src/shared/instances.ts) nach den Werten.
+     */
+    webInstance?: string;
+    /** `<instance>.info.extension`, falls der Adapter ihn hat: true = läuft als Web-Erweiterung */
+    extension?: SvStateRef;
+    /** alive/connected der web-Instanz, für den Fall, dass sie als Web-Erweiterung läuft */
+    webAlive?: SvStateRef;
+    webConnected?: SvStateRef;
+    /** Eigener Prozess */
     alive?: SvStateRef;
     /** Instanz ist mit dem Host verbunden */
     connected?: SvStateRef;

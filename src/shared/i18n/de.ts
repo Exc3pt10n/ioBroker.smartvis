@@ -206,6 +206,8 @@ export const DE: Record<string, string> = {
     'device type hidden for this adapter': 'Gerätetyp für diesen Adapter ausgeblendet',
     Devices: 'Geräte',
     'devices hidden': 'Geräte ausgeblendet',
+    'web extension in {instance}': 'Web-Erweiterung in {instance}',
+    'Web extension': 'Web-Erweiterung',
     'Diagnosis failed': 'Diagnose fehlgeschlagen',
     'Diagnosis is not available': 'Diagnose ist nicht verfügbar',
     Dimmer: 'Dimmer',
