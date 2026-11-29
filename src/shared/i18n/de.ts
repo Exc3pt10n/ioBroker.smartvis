@@ -931,4 +931,5 @@ export const DE: Record<string, string> = {
     Small: 'Klein',
     Large: 'Groß',
     'Very large': 'Sehr groß',
+    'Invalid ID': 'Ungültige Kennung',
 };

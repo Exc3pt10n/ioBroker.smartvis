@@ -71,6 +71,10 @@ See [DEVELOPMENT.md](DEVELOPMENT.md).
     ### **WORK IN PROGRESS**
 -->
 
+### 0.19.1 (2026-11-29)
+
+- (Exc3pt10n) Security fix: customizations sent by the app are only applied to own entries; IDs such as `__proto__`, `constructor` or `prototype` are rejected. Before, such an ID changed internal objects of the adapter (e.g. all devices were hidden until the adapter was restarted). Found while reviewing the tile PRs
+
 ### 0.19.0 (2026-11-28)
 
 - (Exc3pt10n) Cards from other adapters: web components (`@iobroker/web-components`, e.g. echarts charts, openweathermap weather, dwd warnings, calendars) can be added to the home page in edit mode, with settings from the component's manifest, heading, height and width. Off by default (new instance setting *Allow web components of other adapters*); each card may only access the states chosen in its settings and its own adapter (#51)

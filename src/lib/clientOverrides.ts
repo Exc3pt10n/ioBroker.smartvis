@@ -1,5 +1,5 @@
 import { t } from '../shared/i18n';
-import type { SvClientAction, SvClientInfo, SvOverrideStore, SvOverrides } from '../shared/protocol';
+import type { SvClientAction, SvClientEntry, SvClientInfo, SvOverrideStore, SvOverrides } from '../shared/protocol';
 import { emptyOverrides, parseOverrides } from './overrides';
 
 /** Geräte-Kennung aus dem Browser (zufällig erzeugt) */
@@ -9,7 +9,13 @@ const MAX_NAME = 40;
 export const MAX_CLIENTS = 50;
 
 export function isClientId(id: unknown): id is string {
-    return typeof id === 'string' && CLIENT_ID.test(id);
+    // "constructor" und "prototype" passen zum Muster, träfen aber geerbte Eigenschaften
+    return typeof id === 'string' && CLIENT_ID.test(id) && id !== 'constructor' && id !== 'prototype';
+}
+
+/** Eintrag eines Geräts – nur eigene Schlüssel, nie geerbte */
+function clientOf(store: SvOverrideStore, id: string | undefined): SvClientEntry | undefined {
+    return id && isClientId(id) && Object.hasOwn(store.clients, id) ? store.clients[id] : undefined;
 }
 
 function cleanName(name: unknown, fallback: string): string {
@@ -67,7 +73,7 @@ export function parseStore(raw: string | Buffer | undefined | null): SvOverrideS
 
 /** Anpassungen eines Clients (ohne Kennung: die gemeinsame Ausgangsbasis) */
 export function overridesFor(store: SvOverrideStore, clientId: string | undefined): SvOverrides {
-    return (clientId && store.clients[clientId]?.overrides) || store.shared;
+    return clientOf(store, clientId)?.overrides || store.shared;
 }
 
 /**
@@ -75,8 +81,11 @@ export function overridesFor(store: SvOverrideStore, clientId: string | undefine
  * Aktualisiert "zuletzt gesehen"; der Name wird nur beim ersten Mal übernommen.
  */
 export function registerClient(store: SvOverrideStore, id: string, name: unknown, now: number): SvOverrideStore {
+    if (!isClientId(id)) {
+        throw new Error(t('Invalid ID'));
+    }
     const next: SvOverrideStore = { ...store, clients: { ...store.clients } };
-    const existing = next.clients[id];
+    const existing = clientOf(next, id);
     next.clients[id] = existing
         ? { ...existing, lastSeen: now }
         : { name: cleanName(name, t('Device')), created: now, lastSeen: now, overrides: copy(store.shared) };
@@ -97,10 +106,11 @@ export function withOverrides(
     clientId: string | undefined,
     overrides: SvOverrides,
 ): SvOverrideStore {
-    if (clientId && store.clients[clientId]) {
+    const entry = clientOf(store, clientId);
+    if (clientId && entry) {
         return {
             ...store,
-            clients: { ...store.clients, [clientId]: { ...store.clients[clientId], overrides } },
+            clients: { ...store.clients, [clientId]: { ...entry, overrides } },
         };
     }
     return { ...store, shared: overrides };
@@ -112,7 +122,7 @@ export function applyClientAction(
     clientId: string | undefined,
     request: SvClientAction,
 ): SvOverrideStore {
-    const own = clientId ? store.clients[clientId] : undefined;
+    const own = clientOf(store, clientId);
     switch (request.action) {
         case 'rename':
             if (!own || !clientId) {
@@ -134,7 +144,7 @@ export function applyClientAction(
                 ),
             };
         case 'copyFrom': {
-            const source = store.clients[request.id];
+            const source = clientOf(store, request.id);
             if (!source) {
                 throw new Error(t('Device not found'));
             }
@@ -144,7 +154,7 @@ export function applyClientAction(
             if (request.id === clientId) {
                 throw new Error(t('This device cannot remove itself'));
             }
-            if (!store.clients[request.id]) {
+            if (!clientOf(store, request.id)) {
                 throw new Error(t('Device not found'));
             }
             const clients = { ...store.clients };
@@ -158,7 +168,7 @@ export function applyClientAction(
 
 /** Infos für die App: eigenes Gerät und alle Geräte (zuletzt gesehen zuerst) */
 export function clientInfo(store: SvOverrideStore, clientId: string | undefined): SvClientInfo {
-    const own = clientId ? store.clients[clientId] : undefined;
+    const own = clientOf(store, clientId);
     return {
         ...(own && clientId && { id: clientId, name: own.name }),
         devices: Object.entries(store.clients)

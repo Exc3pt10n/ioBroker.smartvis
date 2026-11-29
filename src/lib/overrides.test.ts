@@ -174,3 +174,30 @@ describe('overrides', () => {
         expect(parseOverrides(undefined)).to.deep.equal(emptyOverrides());
     });
 });
+
+describe('overrides: reserved keys', () => {
+    const polluted = (): boolean =>
+        'hidden' in ({} as Record<string, unknown>) ||
+        'order' in ({} as Record<string, unknown>) ||
+        'favoriteOrder' in ({} as Record<string, unknown>);
+
+    it('never touches Object.prototype through IDs like __proto__', () => {
+        for (const id of ['__proto__', 'constructor', 'prototype']) {
+            expect(() => applyEdit(emptyOverrides(), { kind: 'device', id, patch: { hidden: true } })).to.throw();
+            expect(() => applyEdit(emptyOverrides(), { kind: 'room', id, patch: { hidden: true } })).to.throw();
+            expect(() => applyEdit(emptyOverrides(), { kind: 'deviceOrder', ids: ['a.b', id] })).to.throw();
+            expect(() => applyEdit(emptyOverrides(), { kind: 'favoriteOrder', ids: [id] })).to.throw();
+            expect(() => applyEdit(emptyOverrides(), { kind: 'roomOrder', ids: [id] })).to.throw();
+            expect(() => applyEdit(emptyOverrides(), { kind: 'deleteRoom', id })).to.throw();
+            expect(() => applyEdit(emptyOverrides(), { kind: 'createRoom', name: 'Gym', deviceId: id })).to.throw();
+            expect(applyEdit(emptyOverrides(), { kind: 'resetDevice', id })).to.deep.equal(emptyOverrides());
+        }
+        expect(polluted()).to.equal(false);
+        expect(Object.prototype).not.to.have.property('hidden');
+    });
+
+    it('still accepts normal IDs', () => {
+        const o = applyEdit(emptyOverrides(), { kind: 'deviceOrder', ids: ['hue.0.a', 'hue.0.b'] });
+        expect(o.devices).to.deep.equal({ 'hue.0.a': { order: 0 }, 'hue.0.b': { order: 1 } });
+    });
+});
