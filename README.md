@@ -93,6 +93,9 @@ See [DEVELOPMENT.md](DEVELOPMENT.md).
 - (Exc3pt10n) Security: detections and alarms also count when the state is a number above 0 (e.g. the number of persons a camera sees, an alarm type), not only `true`
 - (Exc3pt10n) Security: with a single security station, the mode line shows its name instead of "All cameras"
 - (Exc3pt10n) ioBroker card on the page More: instances that run as a web extension and end their own process for it (`native.webInstance`, e.g. `mcp`) no longer show "not running" but the state of their web instance; `info.extension` decides where an adapter has it (e.g. `rest-api`), and adapters that keep running next to their web extension (e.g. `frigate`) keep their own state and connection
+- (Exc3pt10n) Remaining battery time and sunshine duration in the language of the app (e.g. "3 h 5 min"); from one day on in whole hours, and at the limit of Victron (240 h) "lasts more than 10 days"
+- (Exc3pt10n) Energy flow: a label wider than its circle (e.g. "discharging 43 W") gets a smaller font
+- (Exc3pt10n) Detection (More): the headline counts all channels without a tile, the list shows the first 300
 
 ### 0.19.2 (2026-11-29)
 

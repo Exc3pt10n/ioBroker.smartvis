@@ -782,7 +782,10 @@ export type ioBrokerValue = string | number | boolean | null;
 export interface SvDiagnosis {
     generatedAt: number;
     adapters: SvDiagnosisAdapter[];
-    /** Kanäle/Geräte mit bedienbaren oder Mess-Datenpunkten, aus denen keine Kachel wurde (höchstens 300) */
+    /**
+     * Kanäle/Geräte mit bedienbaren oder Mess-Datenpunkten, aus denen keine Kachel wurde (höchstens 300; die Zahl
+     * aller steht in adapters[].unmatched)
+     */
     unmatched: SvDiagnosisEntry[];
 }
 
