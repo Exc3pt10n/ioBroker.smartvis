@@ -75,6 +75,7 @@ See [DEVELOPMENT.md](DEVELOPMENT.md).
 
 - (Exc3pt10n) eufy-next ≥ 0.7.0: the camera light is switched with `light.spotlightEnabled` again (`light.isOn` became read-only, so the light switch had disappeared); older versions keep using `light.isOn`
 - (Exc3pt10n) eufy-next ≥ 0.7.0: battery cameras show their signal strength (`link.rssi`, dBm with "strong/medium/weak") next to the battery level in the camera view, where the camera reports it
+- (Exc3pt10n) Updated the dependencies `cross-spawn` and `node-forge` (npm audit)
 
 ### 0.20.0 (2026-11-28)
 
