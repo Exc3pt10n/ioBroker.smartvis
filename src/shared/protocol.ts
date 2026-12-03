@@ -342,6 +342,8 @@ export interface SvCamera {
     /** Verbindungsstatus mit Werteliste (Online, Offline …) */
     status?: SvStateRef;
     battery?: SvStateRef;
+    /** Signalstärke in dBm (Akku-Kameras, wenn der Adapter sie meldet) */
+    signal?: SvStateRef;
     /** Scheinwerfer/Licht der Kamera */
     light?: SvStateRef;
     liveStart?: SvStateRef;

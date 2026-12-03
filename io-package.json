@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "smartvis",
-        "version": "0.20.0",
+        "version": "0.20.1",
         "news": {
+            "0.20.1": {
+                "en": "eufy-next 0.7: camera light switchable again (light.spotlightEnabled); battery cameras show their signal strength",
+                "de": "eufy-next 0.7: Kameralicht wieder schaltbar (light.spotlightEnabled); Akku-Kameras zeigen ihre Signalstärke",
+                "ru": "eufy-next 0.7: свет камеры снова переключается (light.spotlightEnabled); камеры с аккумулятором показывают уровень сигнала",
+                "pt": "eufy-next 0.7: a luz da câmara volta a poder ser ligada (light.spotlightEnabled); câmaras a bateria mostram a intensidade do sinal",
+                "nl": "eufy-next 0.7: cameralicht weer schakelbaar (light.spotlightEnabled); camera's op accu tonen hun signaalsterkte",
+                "fr": "eufy-next 0.7 : la lumière de la caméra est de nouveau commutable (light.spotlightEnabled) ; les caméras sur batterie affichent la force du signal",
+                "it": "eufy-next 0.7: la luce della telecamera è di nuovo commutabile (light.spotlightEnabled); le telecamere a batteria mostrano la potenza del segnale",
+                "es": "eufy-next 0.7: la luz de la cámara vuelve a poder encenderse (light.spotlightEnabled); las cámaras con batería muestran la intensidad de la señal",
+                "pl": "eufy-next 0.7: światło kamery znów można przełączać (light.spotlightEnabled); kamery na baterie pokazują siłę sygnału",
+                "uk": "eufy-next 0.7: світло камери знову можна перемикати (light.spotlightEnabled); камери з акумулятором показують рівень сигналу",
+                "zh-cn": "eufy-next 0.7：摄像头灯光可再次切换（light.spotlightEnabled）；电池摄像头显示信号强度"
+            },
             "0.20.0": {
                 "en": "Breaking: SmartVis now runs in the web adapter (http://<ioBroker>:<web port>/smartvis/) instead of its own web server on port 8099 and uses the login of web; with web ≥ 9.1.13 and js-controller ≥ 7.2.5 it switches with the rights of the logged-in user. End devices register anew – take over previous customizations under More → Customizations; only administrators change those of other devices. Cards from other adapters get the socket of web and with it the rights of the logged-in user. Instance settings: the ignored adapters are entered as chips instead of a comma-separated text. Tile grid with sizes: wide tiles for dimmers, blinds, thermostats and media players, operated on the tile; web components of other adapters as tiles in rooms and on the home page (cards of 0.19.0 become favourite tiles); tile.html for the native apps. Add tile: the components are listed by adapter with a search, as in devices. Energy page for Victron GX devices (adapter victron-cerbo) in DC systems such as boats and vans: PV, shore power, battery and consumption. Security page for Frigate cameras (current picture on the tile and live picture in the camera view with the web extension of frigate 3.4.0, otherwise the picture of the last detected person; person/vehicle/pet detection, camera on/off) and the alarm system of the adapter alarm (security mode At home, Away, Disarmed, burglary alarm). Instances that run as a web extension (e.g. mcp) show the state of their web instance instead of \"not running\"",
                 "de": "Breaking: SmartVis läuft jetzt im web-Adapter (http://<ioBroker>:<web-Port>/smartvis/) statt mit eigenem Webserver auf Port 8099 und nutzt die Anmeldung von web; ab web 9.1.13 und js-controller 7.2.5 schaltet es mit den Rechten des angemeldeten Benutzers. Endgeräte melden sich neu an – frühere Anpassungen unter Mehr → Anpassungen übernehmen; die anderer Geräte ändern nur Administratoren. Karten aus anderen Adaptern bekommen den Socket von web und damit die Rechte des angemeldeten Benutzers. Instanz-Einstellungen: ignorierte Adapter werden als Chips statt als kommagetrennter Text eingegeben. Kachelraster mit Größen: breite Kacheln für Dimmer, Rollläden, Thermostate und Mediaplayer, direkt auf der Kachel bedienbar; Web-Components anderer Adapter als Kacheln in Räumen und auf der Startseite (Karten aus 0.19.0 werden Favoriten-Kacheln); tile.html für die nativen Apps. Kachel hinzufügen: die Komponenten sind nach Adapter geordnet und durchsuchbar, wie in devices. Energie-Seite für Victron-GX-Geräte (Adapter victron-cerbo) in DC-Anlagen wie Booten und Campern: PV, Landstrom, Batterie und Verbrauch. Sicherheitsseite für Frigate-Kameras (aktuelles Bild auf der Kachel und Livebild in der Kameraansicht über die Web-Erweiterung von frigate 3.4.0, sonst das Bild der zuletzt erkannten Person; Erkennung von Person/Fahrzeug/Haustier, Kamera an/aus) und die Alarmanlage des Adapters alarm (Sicherheitsmodus Zuhause, Abwesend, Deaktiviert, Einbruchalarm). Instanzen, die als Web-Erweiterung laufen (z. B. mcp), zeigen den Zustand ihrer web-Instanz statt „läuft nicht“",
@@ -80,19 +93,6 @@
                 "pl": "Widok kamery otwarty z „Właśnie wykryto” na stronie głównej pozostaje otwarty, gdy karta znika, więc trwająca transmisja nie jest już przerywana",
                 "uk": "Вікно камери, відкрите з «Щойно виявлено» на головній сторінці, залишається відкритим, коли картка зникає, тому трансляція, що триває, більше не переривається",
                 "zh-cn": "从首页“刚刚检测到”打开的摄像头视图在卡片消失时保持打开，正在进行的直播不再被停止"
-            },
-            "0.18.1": {
-                "en": "eufy-next livestream: the player opens only once the stream is really running; if it does not start, a clear hint with a retry button is shown instead of \"Error\"; missing space in the air conditioner view",
-                "de": "eufy-next-Livestream: Der Player öffnet erst, wenn der Stream wirklich läuft; startet er nicht, erscheint ein verständlicher Hinweis mit „Erneut versuchen“ statt „Error“; fehlender Abstand in der Klima-Ansicht",
-                "ru": "Прямая трансляция eufy-next: плеер открывается только когда поток действительно запущен; если он не запускается, вместо «Error» показывается понятная подсказка с кнопкой повтора; недостающий отступ в окне кондиционера",
-                "pt": "Transmissão em direto eufy-next: o leitor só abre quando a transmissão está realmente ativa; se não iniciar, é mostrada uma indicação clara com botão para tentar novamente em vez de \"Error\"; espaço em falta na vista do ar condicionado",
-                "nl": "eufy-next-livestream: de speler opent pas als de stream echt loopt; start hij niet, dan verschijnt een duidelijke melding met 'Opnieuw proberen' in plaats van \"Error\"; ontbrekende ruimte in de airco-weergave",
-                "fr": "Flux en direct eufy-next : le lecteur ne s'ouvre que lorsque le flux fonctionne vraiment ; s'il ne démarre pas, un message clair avec un bouton pour réessayer remplace « Error » ; espacement manquant dans la vue du climatiseur",
-                "it": "Livestream eufy-next: il lettore si apre solo quando lo stream è davvero attivo; se non parte, al posto di \"Error\" compare un avviso chiaro con il pulsante per riprovare; spazio mancante nella vista del climatizzatore",
-                "es": "Transmisión en directo de eufy-next: el reproductor solo se abre cuando la transmisión está realmente activa; si no arranca, se muestra un aviso claro con un botón para reintentar en lugar de \"Error\"; espacio que faltaba en la vista del aire acondicionado",
-                "pl": "Transmisja na żywo eufy-next: odtwarzacz otwiera się dopiero, gdy strumień naprawdę działa; jeśli się nie uruchomi, zamiast „Error” pojawia się zrozumiały komunikat z przyciskiem ponowienia; brakujący odstęp w widoku klimatyzatora",
-                "uk": "Пряма трансляція eufy-next: плеєр відкривається лише тоді, коли потік справді працює; якщо він не запускається, замість «Error» показується зрозуміла підказка з кнопкою повтору; відсутній відступ у вікні кондиціонера",
-                "zh-cn": "eufy-next 直播：仅在视频流真正运行后才打开播放器；如果未能启动，将显示清晰的提示和重试按钮，而不是“Error”；修复空调视图中缺少的间距"
             }
         },
         "titleLang": {
