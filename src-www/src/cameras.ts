@@ -25,6 +25,8 @@ export interface CameraInfo {
     /** Gerade erkannt: Person, Bewegung … */
     events: string[];
     battery?: number;
+    /** Signalstärke in dBm */
+    signal?: number;
     /** Livestream-Seite (nur während der Stream läuft) */
     liveUrl?: string;
     /** Stream läuft laut Adapter (undefined: der Adapter meldet das nicht) */
@@ -64,6 +66,7 @@ export function cameraInfo(camera: SvCamera, states: States): CameraInfo {
         !on(camera.person, states) && !on(camera.pet, states) && on(camera.motion, states) && t('Motion'),
     ].filter((e): e is string => !!e);
     const battery = camera.battery ? Number(states[camera.battery.id]?.val) : NaN;
+    const signal = camera.signal ? states[camera.signal.id]?.val : undefined;
     const live = camera.liveUrl ? states[camera.liveUrl.id]?.val : undefined;
     const liveError = camera.liveError ? states[camera.liveError.id]?.val : undefined;
     return {
@@ -88,6 +91,8 @@ export function cameraInfo(camera: SvCamera, states: States): CameraInfo {
                 : statusLabel || 'Offline',
         events,
         battery: Number.isFinite(battery) ? battery : undefined,
+        // dBm sind negativ; 0 oder fehlend = nicht gemessen
+        signal: typeof signal === 'number' && Number.isFinite(signal) && signal < 0 ? signal : undefined,
         liveUrl: typeof live === 'string' && /^https?:\/\//.test(live) ? live : undefined,
         ...(camera.liveActive && { liveActive: states[camera.liveActive.id]?.val === true }),
         ...(typeof liveError === 'string' &&
@@ -99,6 +104,14 @@ export function cameraInfo(camera: SvCamera, states: States): CameraInfo {
 }
 
 /** Station mit ausgelöstem Alarm? */
+/** Signalstärke in Worten (WLAN-Richtwerte: ab −60 dBm gut, ab −70 dBm mittel, darunter schwach) */
+export function signalQuality(dbm: number): string {
+    if (dbm >= -60) {
+        return t('strong signal');
+    }
+    return dbm >= -70 ? t('medium signal') : t('weak signal');
+}
+
 export function stationAlarm(station: SvSecurityStation, states: States): boolean {
     return on(station.alarm, states);
 }

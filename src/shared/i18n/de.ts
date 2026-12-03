@@ -949,4 +949,8 @@ export const DE: Record<string, string> = {
     'Web components of other adapters are not allowed in the instance settings.':
         'Web-Components anderer Adapter sind in den Instanz-Einstellungen nicht erlaubt.',
     'Invalid ID': 'Ungültige Kennung',
+    'strong signal': 'gutes Signal',
+    'medium signal': 'mittleres Signal',
+    'weak signal': 'schwaches Signal',
+    'Signal strength': 'Signalstärke',
 };

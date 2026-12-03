@@ -82,4 +82,42 @@ describe('profile: eufy-next (eufy v6 cloud)', () => {
         expect(garden?.level?.id).to.match(/\.battery\.level$/);
         expect(batteries.map(b => b.name)).to.not.include('Wohnzimmer');
     });
+
+    it('eufy-next 0.7: Licht über light.spotlightEnabled, Signalstärke der Akku-Kameras aus link.rssi', () => {
+        const next = eufyNextTree();
+        const objects = next.objects;
+        const garden = 'eufy-next.0.T8142N0000000011';
+        const living = 'eufy-next.0.T8410P0000000021';
+        const state = (id: string, common: Partial<ioBroker.StateCommon>): void => {
+            objects[id] = {
+                _id: id,
+                type: 'state',
+                common: { name: id.split('.').pop()!, read: true, write: false, ...common },
+                native: {},
+            } as ioBroker.Object;
+        };
+        // Ab 0.7 ist light.isOn nur noch lesbar, geschaltet wird über spotlightEnabled
+        state(`${garden}.light.isOn`, { type: 'boolean', role: 'indicator' });
+        state(`${garden}.light.spotlightEnabled`, { type: 'boolean', role: 'switch', write: true });
+        objects[`${garden}.link`] = {
+            _id: `${garden}.link`,
+            type: 'channel',
+            common: { name: 'Link' },
+            native: {},
+        };
+        state(`${garden}.link.rssi`, { type: 'number', role: 'value', unit: 'dBm' });
+        // Kamera mit Netzteil: keine Signalstärke, auch wenn sie gemeldet wird
+        state(`${living}.link.rssi`, { type: 'number', role: 'value', unit: 'dBm' });
+        const res = discover(objects, { language: 'de', ignoreAdapters: [] });
+        const found = (id: string): (typeof cameras)[number] => res.model.cameras!.find(c => c.id === id)!;
+        expect(found(garden).light?.id).to.equal(`${garden}.light.spotlightEnabled`);
+        expect(found(garden).light?.write).to.equal(true);
+        expect(res.writableIds.has(`${garden}.light.spotlightEnabled`)).to.equal(true);
+        expect(found(garden).signal?.id).to.equal(`${garden}.link.rssi`);
+        expect(res.stateIds).to.include(`${garden}.link.rssi`);
+        expect(found(living).signal).to.equal(undefined);
+        // Ältere Versionen: weiter light.isOn, keine Signalstärke
+        expect(cam('Garten').light?.id).to.equal(`${cam('Garten').id}.light.isOn`);
+        expect(cam('Garten').signal).to.equal(undefined);
+    });
 });

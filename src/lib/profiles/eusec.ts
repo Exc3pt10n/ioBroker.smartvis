@@ -304,6 +304,7 @@ export function cameraRefs(c: SvCamera): { read: SvStateRef[]; write: SvStateRef
         c.vehicle,
         c.status,
         c.battery,
+        c.signal,
         c.liveUrl,
         // Ohne Abo kämen "Stream läuft" und die Fehlermeldung nie in der App an (Player bliebe ungeladen)
         c.liveActive,
