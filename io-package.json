@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "smartvis",
-        "version": "0.20.1",
+        "version": "0.20.2",
         "news": {
+            "0.20.2": {
+                "en": "eufy-next battery cameras also show the Wi-Fi signal (camera.wifiRssi); customizations follow devices whose ids become ASCII (philips-hue 0.2.0)",
+                "de": "Akku-Kameras von eufy-next zeigen auch das WLAN-Signal (camera.wifiRssi); Anpassungen ziehen mit, wenn Geräte ASCII-IDs bekommen (philips-hue 0.2.0)",
+                "ru": "Камеры eufy-next с аккумулятором показывают и сигнал Wi-Fi (camera.wifiRssi); настройки переносятся, если устройства получают ASCII-идентификаторы (philips-hue 0.2.0)",
+                "pt": "As câmaras a bateria do eufy-next também mostram o sinal Wi-Fi (camera.wifiRssi); as personalizações acompanham os dispositivos cujos IDs passam a ASCII (philips-hue 0.2.0)",
+                "nl": "Accucamera's van eufy-next tonen ook het wifi-signaal (camera.wifiRssi); aanpassingen gaan mee als apparaten ASCII-ID's krijgen (philips-hue 0.2.0)",
+                "fr": "Les caméras sur batterie d'eufy-next affichent aussi le signal Wi-Fi (camera.wifiRssi) ; les personnalisations suivent les appareils dont les ID passent en ASCII (philips-hue 0.2.0)",
+                "it": "Le telecamere a batteria di eufy-next mostrano anche il segnale Wi-Fi (camera.wifiRssi); le personalizzazioni seguono i dispositivi i cui ID diventano ASCII (philips-hue 0.2.0)",
+                "es": "Las cámaras con batería de eufy-next también muestran la señal Wi-Fi (camera.wifiRssi); las personalizaciones siguen a los dispositivos cuyos ID pasan a ASCII (philips-hue 0.2.0)",
+                "pl": "Kamery na baterie eufy-next pokazują też sygnał Wi-Fi (camera.wifiRssi); dostosowania przechodzą na urządzenia, których identyfikatory stają się ASCII (philips-hue 0.2.0)",
+                "uk": "Камери eufy-next з акумулятором показують і сигнал Wi-Fi (camera.wifiRssi); налаштування переходять на пристрої, ідентифікатори яких стають ASCII (philips-hue 0.2.0)",
+                "zh-cn": "eufy-next 电池摄像头也显示 Wi-Fi 信号（camera.wifiRssi）；设备 ID 改为 ASCII 时自定义设置随之迁移（philips-hue 0.2.0）"
+            },
             "0.20.1": {
                 "en": "eufy-next 0.7: camera light switchable again (light.spotlightEnabled); battery cameras show their signal strength",
                 "de": "eufy-next 0.7: Kameralicht wieder schaltbar (light.spotlightEnabled); Akku-Kameras zeigen ihre Signalstärke",
@@ -80,19 +93,6 @@
                 "pl": "Transmisja eufy-next pozostawała czarna: SmartVis nie subskrybował livestream.active, więc odtwarzacz nigdy się nie otwierał",
                 "uk": "Трансляція eufy-next залишалася чорною: SmartVis не підписувався на livestream.active, тому плеєр не відкривався",
                 "zh-cn": "eufy-next 直播一直黑屏：SmartVis 未订阅 livestream.active，因此播放器从未打开"
-            },
-            "0.18.2": {
-                "en": "Camera view opened from \"Just detected\" on the home page stays open when the card disappears, so a running livestream is no longer stopped",
-                "de": "Die Kamera-Ansicht aus „Gerade erkannt“ auf der Startseite bleibt offen, wenn die Karte verschwindet – ein laufender Livestream wird nicht mehr beendet",
-                "ru": "Окно камеры, открытое из «Только что обнаружено» на главной странице, остаётся открытым, когда карточка исчезает, поэтому идущая трансляция больше не прерывается",
-                "pt": "A vista da câmara aberta a partir de \"Acabado de detetar\" na página inicial permanece aberta quando o cartão desaparece, pelo que uma transmissão em curso já não é terminada",
-                "nl": "De cameraweergave die vanuit 'Net gedetecteerd' op de startpagina is geopend, blijft open als de kaart verdwijnt, zodat een lopende livestream niet meer wordt beëindigd",
-                "fr": "La vue caméra ouverte depuis « Détecté à l'instant » sur la page d'accueil reste ouverte lorsque la carte disparaît ; un flux en cours n'est plus arrêté",
-                "it": "La vista della telecamera aperta da \"Appena rilevato\" nella pagina iniziale resta aperta quando la scheda scompare, quindi un livestream in corso non viene più interrotto",
-                "es": "La vista de cámara abierta desde \"Detectado ahora\" en la página de inicio permanece abierta cuando desaparece la tarjeta, por lo que una transmisión en curso ya no se detiene",
-                "pl": "Widok kamery otwarty z „Właśnie wykryto” na stronie głównej pozostaje otwarty, gdy karta znika, więc trwająca transmisja nie jest już przerywana",
-                "uk": "Вікно камери, відкрите з «Щойно виявлено» на головній сторінці, залишається відкритим, коли картка зникає, тому трансляція, що триває, більше не переривається",
-                "zh-cn": "从首页“刚刚检测到”打开的摄像头视图在卡片消失时保持打开，正在进行的直播不再被停止"
             }
         },
         "titleLang": {

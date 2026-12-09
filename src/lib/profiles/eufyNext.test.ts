@@ -83,7 +83,7 @@ describe('profile: eufy-next (eufy v6 cloud)', () => {
         expect(batteries.map(b => b.name)).to.not.include('Wohnzimmer');
     });
 
-    it('eufy-next 0.7: Licht über light.spotlightEnabled, Signalstärke der Akku-Kameras aus link.rssi', () => {
+    it('eufy-next 0.7: Licht über light.spotlightEnabled, Signalstärke der Akku-Kameras aus link.rssi oder camera.wifiRssi', () => {
         const next = eufyNextTree();
         const objects = next.objects;
         const garden = 'eufy-next.0.T8142N0000000011';
@@ -116,8 +116,13 @@ describe('profile: eufy-next (eufy v6 cloud)', () => {
         expect(found(garden).signal?.id).to.equal(`${garden}.link.rssi`);
         expect(res.stateIds).to.include(`${garden}.link.rssi`);
         expect(found(living).signal).to.equal(undefined);
-        // Ältere Versionen: weiter light.isOn, keine Signalstärke
+        // Ohne link.rssi: das WLAN-Signal der Kamera (camera.wifiRssi, in den Testdaten mit dBm)
+        delete objects[`${garden}.link.rssi`];
+        const wifi = discover(objects, { language: 'de', ignoreAdapters: [] });
+        expect(wifi.model.cameras!.find(c => c.id === garden)!.signal?.id).to.equal(`${garden}.camera.wifiRssi`);
+        // Ältere Versionen: weiter light.isOn; Signalstärke aus camera.wifiRssi, Kameras mit Netzteil ohne
         expect(cam('Garten').light?.id).to.equal(`${cam('Garten').id}.light.isOn`);
-        expect(cam('Garten').signal).to.equal(undefined);
+        expect(cam('Garten').signal?.id).to.equal(`${cam('Garten').id}.camera.wifiRssi`);
+        expect(cam('Wohnzimmer').signal).to.equal(undefined);
     });
 });

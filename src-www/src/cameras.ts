@@ -91,8 +91,8 @@ export function cameraInfo(camera: SvCamera, states: States): CameraInfo {
                 : statusLabel || 'Offline',
         events,
         battery: Number.isFinite(battery) ? battery : undefined,
-        // dBm sind negativ; 0 oder fehlend = nicht gemessen
-        signal: typeof signal === 'number' && Number.isFinite(signal) && signal < 0 ? signal : undefined,
+        // 0 oder fehlend = nicht gemessen
+        signal: typeof signal === 'number' && Number.isFinite(signal) && signal !== 0 ? signal : undefined,
         liveUrl: typeof live === 'string' && /^https?:\/\//.test(live) ? live : undefined,
         ...(camera.liveActive && { liveActive: states[camera.liveActive.id]?.val === true }),
         ...(typeof liveError === 'string' &&
@@ -104,6 +104,14 @@ export function cameraInfo(camera: SvCamera, states: States): CameraInfo {
 }
 
 /** Station mit ausgelöstem Alarm? */
+/**
+ * Signalstärke als Text: negative Werte sind dBm (mit Einschätzung), andere Werte meldet die Kamera in eigener
+ * Skala – dann nur der Wert
+ */
+export function signalText(value: number): string {
+    return value < 0 ? `${value} dBm (${signalQuality(value)})` : String(value);
+}
+
 /** Signalstärke in Worten (WLAN-Richtwerte: ab −60 dBm gut, ab −70 dBm mittel, darunter schwach) */
 export function signalQuality(dbm: number): string {
     if (dbm >= -60) {

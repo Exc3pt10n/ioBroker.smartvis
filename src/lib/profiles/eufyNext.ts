@@ -215,8 +215,11 @@ export const eufyNextProfile: AdapterProfile = {
                 enabled: s('camera.enabled', 'Camera on'),
                 status: s('info.available', 'Reachable'),
                 battery: s('battery.level', 'Battery'),
-                // eufy-next ≥ 0.7: Signalstärke in link.rssi, nur wo das Gerät sie meldet; gezeigt bei Akku-Kameras
-                signal: s('battery.level', 'Battery') && s('link.rssi', 'Signal strength'),
+                // Signalstärke der Akku-Kameras: link.rssi (eufy-next ≥ 0.7, dBm) oder das WLAN-Signal der Kamera
+                // (camera.wifiRssi, Einheit laut SDK nicht festgelegt) – nur, wo das Gerät sie meldet
+                signal:
+                    s('battery.level', 'Battery') &&
+                    (s('link.rssi', 'Signal strength') ?? s('camera.wifiRssi', 'Signal strength')),
                 // eufy-next ≥ 0.7 schaltet über light.spotlightEnabled, light.isOn ist dann nur noch lesbar
                 light: s('light.spotlightEnabled', 'Light') ?? s('light.isOn', 'Light'),
                 // Livestream (ab eufy-next 0.2.0): go2rtc-Seite in livestream.url, nur solange der Stream läuft
