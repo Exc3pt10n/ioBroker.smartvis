@@ -1,7 +1,7 @@
 import { t } from '../../../src/shared/i18n';
 import { useEffect, useRef, useState } from 'react';
 import type { SvCamera, SvCameraSetting, SvSecurityStation } from '../../../src/shared/protocol';
-import { cameraInfo, eventTime, liveStreamUrl, shortEventTime, signalQuality, stationAlarm } from '../cameras';
+import { cameraInfo, eventTime, liveStreamUrl, shortEventTime, signalText, stationAlarm } from '../cameras';
 import { connection, useConnection } from '../connection';
 import { webUrl } from '../web';
 import { SelectState } from '../views/DeviceDetail';
@@ -380,7 +380,7 @@ export function CameraSheet({ camera, onClose }: { camera: SvCamera; onClose: ()
                                 ? t('No picture yet')
                                 : t('No event yet')}
                     {info.battery !== undefined ? ` · 🔋 ${Math.round(info.battery)} %` : ''}
-                    {info.signal !== undefined ? ` · 📶 ${info.signal} dBm (${signalQuality(info.signal)})` : ''}
+                    {info.signal !== undefined ? ` · 📶 ${signalText(info.signal)}` : ''}
                 </p>
                 {!live && !info.disabled && camera.liveStart && !camera.pictureUsable && (
                     <p className="detail__note">

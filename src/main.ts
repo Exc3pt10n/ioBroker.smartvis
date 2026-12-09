@@ -14,6 +14,7 @@ import {
     withOverrides,
 } from './lib/clientOverrides';
 import { applyEdit, applyOverrides } from './lib/overrides';
+import { migrateStoreIds } from './lib/idMigration';
 import { SmartVisHub } from './lib/hub';
 import { requirementWarnings } from './lib/requirements';
 import { Debounce, REDISCOVER_MAX_WAIT_MS, rediscoverDelayMs } from './lib/timers';
@@ -177,7 +178,19 @@ class SmartVis extends utils.Adapter {
             `Discovery: ${devices.length} devices, ${rooms.length} rooms, ${withoutRoom} without room (${Date.now() - started} ms)`,
         );
         await this.setStateAsync('info.devices', devices.length, true);
+        // Adapter, die ihre IDs umschreiben (z. B. philips-hue 0.2.0: "Küche" → "Kueche"): Anpassungen mitnehmen
+        await this.queue(() => this.migrateOverrideIds(new Set(devices.map(d => d.id)))).catch(e =>
+            this.log.warn(`Customizations could not be moved to new object ids: ${(e as Error).message}`),
+        );
         this.updateModel(true);
+    }
+
+    private async migrateOverrideIds(known: ReadonlySet<string>): Promise<void> {
+        const { store, moved } = migrateStoreIds(this.store, known);
+        if (moved) {
+            await this.save(store);
+            this.log.info(`Customizations of ${moved} device(s) moved to their new object ids`);
+        }
     }
 
     /** Umgekehrt laufende States der aktuellen Erkennung */
