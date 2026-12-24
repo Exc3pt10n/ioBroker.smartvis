@@ -74,6 +74,65 @@ describe('profile: eufy-next (eufy v6 cloud)', () => {
         expect(r.writableIds.has(setting('camera.statusLed')!.state.id)).to.equal(true);
     });
 
+    it('eufy-next 0.10: neue Werte je Produkt aus common.states, auf Deutsch; entfallene Datenpunkte fehlen einfach', () => {
+        const objects = eufyNextTree().objects;
+        const garden = 'eufy-next.0.T8142N0000000011';
+        const living = 'eufy-next.0.T8410P0000000021';
+        const state = (id: string, states: Record<string, string>, read = true): void => {
+            objects[id] = {
+                _id: id,
+                type: 'state',
+                common: { name: id.split('.').pop()!, type: 'number', role: 'level', read, write: true, states },
+                native: {},
+            };
+        };
+        const notification = { 0: 'Most Efficient', 1: 'Full Effect', 2: 'Include Thumbnail' };
+        state(`${garden}.camera.nightVision`, { 100: 'Off', 102: 'Infrared', 103: 'Spotlights' });
+        state(`${garden}.camera.streamingQuality`, { 0: 'Auto', 8: 'Low', 9: 'Medium', 10: 'High' });
+        state(`${garden}.camera.recordingQuality`, { 2: 'Full HD(1080P)', 5: '2K HD' });
+        state(`${garden}.battery.workingMode`, {
+            0: 'OPTIMAL_BATTERY_LIFE',
+            1: 'OPTIMAL_SURVEILLANCE',
+            3: 'CUSTOMIZE_RECORDING',
+        });
+        // Meldet die Kamera den Wert nicht, gibt es nur den Befehl "set…"
+        state(`${garden}.camera.setNotificationStyle`, notification, false);
+        state(`${living}.camera.nightVision`, { 100: 'Off', 101: 'Infrared On', 102: 'Infrared' });
+        state(`${living}.camera.notificationStyle`, notification);
+        state(`${living}.camera.streamingQuality`, { 0: 'Auto', 8: 'Low', 9: 'Middle', 10: 'Hight' });
+
+        const res = discover(objects, { language: 'de', ignoreAdapters: [] });
+        const values = (id: string, key: string): Record<string, string> | undefined =>
+            res.model.cameras!.find(c => c.id === id)!.settings?.find(s => s.state.id === `${id}.${key}`)?.state.states;
+        const quality = { 0: 'Automatik', 8: 'Niedrig', 9: 'Mittel', 10: 'Hoch' };
+        expect(values(garden, 'camera.nightVision')).to.deep.equal({
+            100: 'Aus',
+            102: 'Infrarot (schwarz-weiß)',
+            103: 'Scheinwerfer (Farbe)',
+        });
+        expect(values(garden, 'camera.streamingQuality')).to.deep.equal(quality);
+        expect(values(garden, 'camera.recordingQuality')).to.deep.equal({ 2: 'Full HD (1080p)', 5: '2K HD' });
+        expect(values(garden, 'battery.workingMode')).to.deep.equal({
+            0: 'Lange Akkulaufzeit',
+            1: 'Beste Überwachung',
+            3: 'Benutzerdefiniert',
+        });
+        expect(values(garden, 'camera.notificationStyle')).to.equal(undefined);
+        expect(values(garden, 'camera.setNotificationStyle')).to.equal(undefined);
+        expect(values(garden, 'camera.antiTheftDetection')).to.equal(undefined);
+        expect(values(living, 'camera.nightVision')).to.deep.equal({
+            100: 'Aus',
+            101: 'Infrarot ein',
+            102: 'Infrarot (schwarz-weiß)',
+        });
+        expect(values(living, 'camera.notificationStyle')).to.deep.equal({
+            0: 'Nur Text (schnell)',
+            1: 'Erst Text, dann Bild',
+            2: 'Mit Vorschaubild',
+        });
+        expect(values(living, 'camera.streamingQuality')).to.deep.equal(quality);
+    });
+
     it('zählt die Akkus der Außenkameras mit fest eingebautem Akku', () => {
         const batteries = r.model.batteries ?? [];
         const garden = batteries.find(b => b.name === 'Garten');

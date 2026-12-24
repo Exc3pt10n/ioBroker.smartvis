@@ -47,6 +47,25 @@ const VALUE_LABELS: Record<string, string> = {
     Auto: 'Automatic',
     Battery: 'Battery',
     'External Solar Panel': 'Solar panel',
+    // eufy-next ≥ 0.10 (SDK 0.7): Texte aus der Produktbeschreibung von eufy, auch deren Schreibfehler
+    'Infrared On': 'Infrared on',
+    Spotlights: 'Spotlight (color)',
+    Daylike: 'Like daylight',
+    'Ultra Daylike': 'Brighter than daylight',
+    'Most Efficient': 'Text only (fast)',
+    'Include Thumbnail': 'With thumbnail',
+    'Full Effect': 'Text first, then picture',
+    Middle: 'Medium',
+    Hight: 'High',
+    'Full HD(1080P)': 'Full HD (1080p)',
+    'HD(720P)': 'HD (720p)',
+    '720P': 'HD (720p)',
+    '4K UItra': '4K Ultra HD',
+    '4K Ultra': '4K Ultra HD',
+    OPTIMAL_BATTERY_LIFE: 'Long battery life',
+    OPTIMAL_SURVEILLANCE: 'Best surveillance',
+    BALANCE_SURVEILLANCE: 'Balanced surveillance',
+    CUSTOMIZE_RECORDING: 'Custom',
 };
 
 /**
