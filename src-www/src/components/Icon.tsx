@@ -58,6 +58,7 @@ const TYPE_ICON: Record<string, string> = {
     windowTilt: 'window',
     door: 'door',
     motion: 'motion',
+    presence: 'motion',
     lock: 'lock',
     media: 'media',
     electricity: 'energy',

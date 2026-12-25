@@ -71,6 +71,10 @@ See [DEVELOPMENT.md](DEVELOPMENT.md).
     ### **WORK IN PROGRESS**
 -->
 
+### **WORK IN PROGRESS**
+
+- (@GermanBluefox) Presence sensors (role `sensor.presence`) are shown as devices of their own, next to the motion sensors
+
 ### 0.20.3 (2026-12-24)
 
 - (Exc3pt10n) eufy-next ≥ 0.10.0: readable (and German) labels for the new choices of the camera settings (night vision, notification type, livestream and recording quality); the power mode of battery cameras is offered where eufy-next lists its choices. Older versions work as before
