@@ -507,6 +507,7 @@ const ROOM_NAMED_TYPES: Record<string, string> = {
     temperature: 'Temperature',
     humidity: 'Climate',
     motion: 'Motion sensor',
+    presence: 'Presence sensor',
 };
 
 /**
