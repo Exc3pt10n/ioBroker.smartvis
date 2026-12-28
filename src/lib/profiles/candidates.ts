@@ -58,7 +58,7 @@ function hmCandidate(id: string, obj: ioBroker.Object, objects: ObjectMap): bool
 /**
  * Hue (ioBroker.hue, hue-v2, philips-hue): nur Lampen, Steckdosen und Raum/Zonen-Gruppen mit mehreren Lampen.
  * hue-v2-Gruppen ohne Lampenliste bleiben drin (dann ist die Gruppe der einzige Schalter des Raums).
- * philips-hue: zusätzlich die Bewegungsmelder (Kanal unter sensors.* mit native.type "device" und State "motion").
+ * philips-hue: zusätzlich die Bewegungs- und Präsenzmelder (Kanal unter sensors.* mit native.type "device" und State "motion" bzw. "presence").
  */
 function hueCandidate(id: string, obj: ioBroker.Object, objects: ObjectMap, staleHue: Set<string>): boolean {
     if (staleHue.has(id)) {
@@ -72,7 +72,11 @@ function hueCandidate(id: string, obj: ioBroker.Object, objects: ObjectMap, stal
         const lights = hueGroupLights(obj);
         return !!lights && (lights.length > 1 || (lights.length === 0 && !obj.common?.role));
     }
-    if (id.startsWith('philips-hue.') && hueNativeType(obj) === 'device' && objects[`${id}.motion`]?.type === 'state') {
+    if (
+        id.startsWith('philips-hue.') &&
+        hueNativeType(obj) === 'device' &&
+        (objects[`${id}.motion`]?.type === 'state' || objects[`${id}.presence`]?.type === 'state')
+    ) {
         return true;
     }
     // LightGroup "All" bzw. "all" (bridge_home), Entertainment, sonstige Sensoren (Schalter), Smart Scenes
@@ -83,8 +87,20 @@ function hueCandidate(id: string, obj: ioBroker.Object, objects: ObjectMap, stal
 export const ADAPTER_ALLOWED_TYPES: Record<string, string[]> = {
     // Echo-Geräte: nur die Player sind sinnvoll, nicht Wecker/Erinnerungen/Lautstärke-Kanäle
     alexa2: ['media'],
-    // philips-hue: Bewegungsmelder nur als Bewegung (nicht zusätzlich als eigenes Thermometer)
-    'philips-hue': ['light', 'dimmer', 'ct', 'hue', 'rgb', 'rgbSingle', 'rgbwSingle', 'cie', 'socket', 'motion'],
+    // philips-hue: Bewegungs- und Präsenzmelder nur als Bewegung/Präsenz (nicht zusätzlich als eigenes Thermometer)
+    'philips-hue': [
+        'light',
+        'dimmer',
+        'ct',
+        'hue',
+        'rgb',
+        'rgbSingle',
+        'rgbwSingle',
+        'cie',
+        'socket',
+        'motion',
+        'presence',
+    ],
 };
 
 /** Prüft, ob ein Kanal/Gerät als Kachel-Kandidat infrage kommt */

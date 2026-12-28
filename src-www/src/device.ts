@@ -26,6 +26,7 @@ export const TYPE_LABELS: Record<string, string> = {
     windowTilt: t('Window'),
     door: t('Door'),
     motion: t('Motion'),
+    presence: t('Presence'),
     lock: t('Lock'),
     airQuality: t('Air quality'),
     media: t('Media'),
@@ -122,6 +123,9 @@ export function formatValue(ref: SvStateRef | undefined, value: SvStateValue | n
         if (role.startsWith('sensor.motion')) {
             return val ? t('Motion') : t('No motion');
         }
+        if (role.startsWith('sensor.presence')) {
+            return val ? t('Presence') : t('No presence');
+        }
         if (['window', 'windowTilt', 'door'].some(kind => role.includes(kind)) || role.startsWith('sensor.')) {
             return val ? t('open') : t('closed');
         }
@@ -193,6 +197,7 @@ export const DEVICE_GROUPS: { key: string; label: string; icon: string; types: s
             'temperature',
             'humidity',
             'motion',
+            'presence',
             'illuminance',
             'pressure',
             'percentage',
