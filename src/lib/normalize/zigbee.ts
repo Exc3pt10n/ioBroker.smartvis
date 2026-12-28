@@ -42,8 +42,9 @@ function commonRules(id: string, common: ioBroker.StateCommon, ctx: RuleContext)
     if (common.role === 'indicator.alarm.fire' || common.role === 'indicator.smoke') {
         return { role: 'sensor.alarm.fire' };
     }
+    // "available" ist true, wenn das Gerät erreichbar ist – der type-detector erwartet "unreach" (true = nicht erreichbar)
     if (key === 'available' && common.type === 'boolean' && common.role === 'state') {
-        return { role: 'indicator.reachable' };
+        return { role: 'indicator.maintenance.unreach', invert: true };
     }
     if (key === 'link_quality') {
         return 'hide';

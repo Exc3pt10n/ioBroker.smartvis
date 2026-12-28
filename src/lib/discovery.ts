@@ -9,6 +9,7 @@ import { splitOutputs, type Unmatched } from './outputs';
 import { profileStateRefs, pvForecastRefs, runProfiles, shutterControlRefs, warningRefs } from './profiles';
 import { cameraRefs, stationRefs } from './profiles/eusec';
 import { ADAPTER_ALLOWED_TYPES, isCandidate } from './profiles/candidates';
+import { manualEnergySystem, type ManualEnergySettings } from './profiles/manualEnergy';
 import { hueRoomHints } from './profiles/hueRooms';
 import { hueSceneGroups } from './profiles/hueScenes';
 import { DEVICE_PROFILES, type DeviceControl } from './profiles/toshibaAc';
@@ -22,6 +23,8 @@ export interface DiscoveryOptions {
     language: string;
     /** Adapter-Namespaces, die ignoriert werden (z. B. "system", "admin") */
     ignoreAdapters: string[];
+    /** Manuell zugeordnete Energiequellen aus den Instanz-Einstellungen (State-IDs) */
+    energy?: ManualEnergySettings;
 }
 
 export interface DiscoveryResult {
@@ -223,6 +226,11 @@ export function discover(objects: ObjectMap, options: DiscoveryOptions): Discove
     // 3. Adapter-Profile (PV, Speicher, Wallbox …) – vor dem type-detector,
     //    damit deren States nicht zusätzlich als generische Kacheln auftauchen
     const profiles = runProfiles(filtered, lang, isIgnored);
+    // Manuelle Energiequellen aus den Instanz-Einstellungen wie ein weiteres Profil behandeln
+    const manualEnergy = manualEnergySystem(filtered, options.energy);
+    if (manualEnergy) {
+        profiles.energy.push(manualEnergy);
+    }
     for (const item of [...profiles.energy, ...profiles.wallboxes]) {
         for (const s of profileStateRefs(item)) {
             stateIds.add(s.id);
@@ -308,7 +316,7 @@ export function discover(objects: ObjectMap, options: DiscoveryOptions): Discove
     const unmatched: Unmatched[] = [];
     const detector = new ChannelDetector();
     for (const id of candidates) {
-        let controls: PatternControl[] | null = null;
+        let controls: (PatternControl | DeviceControl)[] | null = null;
         try {
             controls = detector.detect({
                 objects: filtered,
@@ -328,8 +336,14 @@ export function discover(objects: ObjectMap, options: DiscoveryOptions): Discove
             controls = null;
         }
         if (!controls?.length) {
-            unmatched.push({ id, reason: 'no-match' });
-            continue;
+            // Reine CO₂-Sensoren: der type-detector verlangt für "airQuality" einen AQI-Datenpunkt,
+            // viele Messgeräte liefern aber nur die Konzentration (value.co2, ggf. über normalize)
+            const co2 = co2Control(id, filtered);
+            if (!co2) {
+                unmatched.push({ id, reason: 'no-match' });
+                continue;
+            }
+            controls = [co2];
         }
         const allowed = ADAPTER_ALLOWED_TYPES[id.split('.')[0]];
         // Szenen-Knöpfe und -Schalter einer Lichtgruppe (hue-v2: scenes.*, smartScenes.*) sind kein eigenes Gerät –
@@ -355,7 +369,7 @@ export function discover(objects: ObjectMap, options: DiscoveryOptions): Discove
             }
         }
         // Mehrfach-Schalter (Tasmota POWER1–4, Tuya switch_1–3, Zigbee state_l1/l2): ein Gerät je Ausgang
-        const outputs = splitOutputs(id, controls, filtered, keys);
+        const outputs = splitOutputs(id, controls as PatternControl[], filtered, keys);
         for (const [index, { control, suffix }] of outputs.entries()) {
             const deviceId = outputs.length > 1 ? `${id}#${index}` : id;
             const device = toDevice(id, deviceId, control, filtered, lang, memberToRoom, hue, rooms, suffix);
@@ -509,6 +523,33 @@ const ROOM_NAMED_TYPES: Record<string, string> = {
     motion: 'Motion sensor',
     presence: 'Presence sensor',
 };
+
+/**
+ * Eigenständiger CO₂-Sensor ohne AQI (z. B. MH-Z19B/MH-Z19E an ESPHome): Der type-detector verlangt beim Typ
+ * "airQuality" einen AQI-Datenpunkt (value.airquality), die Konzentration (value.co2) ist dort nur optional.
+ * Liefert der Kanal einen lesbaren numerischen CO₂-Wert, wird er als Luftqualität-Kachel erkannt.
+ */
+function co2Control(id: string, objects: ObjectMap): DeviceControl | null {
+    const prefix = `${id}.`;
+    const states: DeviceControl['states'] = [];
+    for (const childId of Object.keys(objects)) {
+        // nur direkte Kinder (States, keine tieferen Kanäle)
+        if (!childId.startsWith(prefix) || childId.indexOf('.', prefix.length) !== -1) {
+            continue;
+        }
+        const obj = objects[childId];
+        if (obj?.type !== 'state') {
+            continue;
+        }
+        const common = obj.common as ioBroker.StateCommon;
+        const role = String(common.role || '');
+        if (common.type !== 'number' || common.write === true || !/^value\.co2(\.level)?$/.test(role)) {
+            continue;
+        }
+        states.push({ name: role.endsWith('.level') ? 'CO2_LEVEL' : 'CO2', id: childId });
+    }
+    return states.length ? { type: Types.airQuality, states } : null;
+}
 
 /**
  * Schalter, die einen Lüfter steuern: Mitglied der Funktion "Lüftung" oder "Lüfter"/"Ventilator" im Namen.

@@ -59,7 +59,7 @@ export function RoomsView({ onNavigate }: { onNavigate: (path: string) => void }
                         <RoomCard
                             key={room.id}
                             room={room}
-                            status={roomStatus(list, states, shownIds)}
+                            status={roomStatus(list, states, shownIds, room)}
                             scene={sceneOf(list)}
                             weakBatteries={weakIn(room.id)}
                             count={list.length}
@@ -125,7 +125,7 @@ export function RoomsView({ onNavigate }: { onNavigate: (path: string) => void }
                             <RoomCard
                                 key={room.id}
                                 room={room}
-                                status={roomStatus(list, states, shownIds)}
+                                status={roomStatus(list, states, shownIds, room)}
                                 scene={sceneOf(list)}
                                 count={list.length}
                                 editing={editing}

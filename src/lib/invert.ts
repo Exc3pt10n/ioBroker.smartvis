@@ -4,10 +4,18 @@ export type InvertMap = Map<string, { min: number; max: number }>;
 
 /**
  * Umgekehrte Positionen (z. B. deCONZ/FRITZ!-Rollladen: 0 = offen) auf die SmartVis-Richtung
- * "Maximum = offen" spiegeln. Die Spiegelung ist ihre eigene Umkehrung (Lesen und Schreiben gleich).
+ * "Maximum = offen" spiegeln, außerdem boolesche Gegenteile (erreichbar/nicht erreichbar).
+ * Die Spiegelung ist ihre eigene Umkehrung (Lesen und Schreiben gleich).
  */
 export function invertNumber(val: ioBrokerValue, range: { min: number; max: number } | undefined): ioBrokerValue {
-    if (!range || typeof val !== 'number' || !Number.isFinite(val)) {
+    if (!range) {
+        return val;
+    }
+    // "available" der Zigbee-Adapter (true = erreichbar) wird als "unreach" (true = nicht erreichbar) gezeigt
+    if (typeof val === 'boolean') {
+        return !val;
+    }
+    if (typeof val !== 'number' || !Number.isFinite(val)) {
         return val;
     }
     return range.min + range.max - val;

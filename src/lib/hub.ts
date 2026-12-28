@@ -158,7 +158,7 @@ export class SmartVisHub {
                         throw new Error(t('Editing is not available'));
                     }
                     const action = (req.request as { action?: unknown } | undefined)?.action;
-                    const others = action === 'resetAll' || action === 'remove';
+                    const others = action === 'resetAll' || action === 'remove' || action === 'saveDefault';
                     await this.handlers.client(await this.editor(req, user, others), req.request);
                     return {};
                 }

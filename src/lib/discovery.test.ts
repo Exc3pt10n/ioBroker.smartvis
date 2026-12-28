@@ -48,6 +48,12 @@ const objects: Record<string, Obj> = Object.fromEntries([
             native: {},
         } as unknown as Obj,
     ],
+    // CO₂-Sensor nur mit Konzentration (kein AQI): Rolle value.co2
+    folder('mhz19.0.co2', 'channel', 'CO2 Schlafzimmer'),
+    state('mhz19.0.co2.value', 'value.co2', 'number', false, { unit: 'ppm' }),
+    // ESPHome: generische Rolle state, Einheit ppm, Name CO2 → Normalisierung auf value.co2
+    folder('esphome.0.mhz19e', 'device', 'CO2 Wohnzimmer'),
+    state('esphome.0.mhz19e.co2', 'state', 'number', false, { name: 'CO2', unit: 'ppm' }),
     // Präsenzsensor (mmWave-Radar, type-detector 6.4.0)
     folder('matter.0.Radar', 'device', 'Präsenzsensor Flur'),
     folder('matter.0.Radar.1', 'channel', 'Präsenzsensor Flur'),
@@ -63,6 +69,18 @@ describe('discovery', () => {
     it('detects devices with type-detector', () => {
         expect(byId['hm-rpc.0.ABC123.1']?.type).to.equal('dimmer');
         expect(byId['hue.0.Spots']).to.exist;
+    });
+
+    it('detects a CO₂ sensor without AQI (value.co2) as air quality device', () => {
+        const co2 = byId['mhz19.0.co2'];
+        expect(co2?.type).to.equal('airQuality');
+        expect(co2?.states.map(s => s.id)).to.include('mhz19.0.co2.value');
+    });
+
+    it('detects an ESPHome CO₂ sensor with generic role state and unit ppm', () => {
+        const co2 = byId['esphome.0.mhz19e'];
+        expect(co2?.type).to.equal('airQuality');
+        expect(co2?.states.map(s => s.id)).to.include('esphome.0.mhz19e.co2');
     });
 
     it('assigns rooms from enums', () => {

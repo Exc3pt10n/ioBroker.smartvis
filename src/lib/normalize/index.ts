@@ -1,5 +1,6 @@
 import { getName } from '../names';
 import { deconzRules } from './deconz';
+import { esphomeRules } from './esphome';
 import { fritzdectRules } from './fritzdect';
 import { shellyRules } from './shelly';
 import { sonoffRules } from './sonoff';
@@ -18,6 +19,7 @@ export const ADAPTER_RULES: Record<string, AdapterRules> = {
     zigbee: zigbeeRules,
     zigbee2mqtt: zigbee2mqttRules,
     deconz: deconzRules,
+    esphome: esphomeRules,
 };
 
 export interface NormalizeResult {

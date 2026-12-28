@@ -324,6 +324,15 @@ function cleanName(name: unknown): string | undefined {
     return trimmed || undefined;
 }
 
+/** State-ID einer gewählten Quelle (z. B. Raumtemperatur); null/leer löscht die Zuordnung */
+function cleanStateId(id: unknown): string | undefined {
+    if (typeof id !== 'string') {
+        return undefined;
+    }
+    const trimmed = id.trim();
+    return trimmed && trimmed.length <= 300 && /^[\w\-.#[\]$]+$/.test(trimmed) ? trimmed : undefined;
+}
+
 /** Entfernt leere Einträge, damit die Datei klein und lesbar bleibt */
 function prune(o: SvOverrides): SvOverrides {
     for (const map of [o.devices, o.rooms] as Record<string, Record<string, unknown>>[]) {
@@ -438,6 +447,12 @@ export function applyEdit(current: SvOverrides, edit: SvEdit): SvOverrides {
                 // Ein Emoji (ggf. mit Varianten-/Verbindungszeichen) – kein Text, keine Markup-Reste
                 const icon = typeof p.icon === 'string' ? p.icon.trim() : '';
                 entry.icon = icon && icon.length <= 16 && !/[\p{L}\p{N}<>&"']/u.test(icon) ? icon : undefined;
+            }
+            if ('temperatureState' in p) {
+                entry.temperatureState = cleanStateId(p.temperatureState);
+            }
+            if ('humidityState' in p) {
+                entry.humidityState = cleanStateId(p.humidityState);
             }
             break;
         }
@@ -643,6 +658,8 @@ export function applyOverrides(model: SvModel, overrides: SvOverrides, editable:
                   hidden: o.hidden || undefined,
                   originalName: o.name ? r.name : undefined,
                   icon: o.icon || undefined,
+                  temperatureState: o.temperatureState || undefined,
+                  humidityState: o.humidityState || undefined,
               }
             : r;
     });

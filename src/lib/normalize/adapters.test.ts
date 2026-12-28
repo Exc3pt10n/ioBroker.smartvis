@@ -135,14 +135,16 @@ describe('Adapter-Anpassungen im Detail', () => {
             min: 0,
             max: 100,
         });
-        expect(summary(zigbeeTree()).result.inverted.size).to.equal(0);
+        expect(summary(zigbeeTree()).result.inverted.has('zigbee.0.001788010a1b2c3d.available')).to.equal(true);
     });
 
     it('spiegelt Werte beim Lesen, Schreiben und im Verlauf', () => {
         const inverted = new Map([['a', { min: 0, max: 100 }]]);
         expect(invertNumber(30, inverted.get('a'))).to.equal(70);
-        expect(invertNumber(true, inverted.get('a'))).to.equal(true);
+        expect(invertNumber(true, inverted.get('a'))).to.equal(false);
         expect(invertNumber(30, undefined)).to.equal(30);
+        // Zigbee: available (true = erreichbar) erscheint als UNREACH (true = nicht erreichbar)
+        expect(presentValue('a', { val: false, ack: true, ts: 1 }, inverted)?.val).to.equal(true);
         expect(presentValue('a', { val: 0, ack: true, ts: 1 }, inverted)?.val).to.equal(100);
         expect(
             presentStates({ a: { val: 100, ack: true, ts: 1 }, b: { val: 5, ack: true, ts: 1 } }, inverted),

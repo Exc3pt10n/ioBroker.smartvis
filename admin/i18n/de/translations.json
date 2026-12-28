@@ -13,6 +13,16 @@
     "System language": "Systemsprache",
     "Deutsch": "Deutsch",
     "English": "English",
+    "Energy (manual)": "Energie (manuell)",
+    "State IDs of the data points, e.g. opendtu.0.total.power. Empty fields are ignored. Both grid directions and battery charging/discharging need their own state.": "State-IDs der Datenpunkte, z. B. opendtu.0.total.power. Leere Felder werden ignoriert. Für beide Netzrichtungen und Batterie-Laden/-Entladen ist jeweils ein eigener Datenpunkt nötig.",
+    "Energy system name": "Name des Energiesystems",
+    "PV power": "PV-Leistung",
+    "Grid import power": "Netzbezugsleistung",
+    "Grid export power": "Einspeiseleistung",
+    "Battery charge power": "Batterie-Ladeleistung",
+    "Battery discharge power": "Batterie-Entladeleistung",
+    "Battery state of charge": "Batterie-Ladezustand",
+    "Consumption power": "Verbrauchsleistung",
     "Allow web components of other adapters": "Web-Components anderer Adapter erlauben",
     "Tiles with charts, maps, calendars and more from other adapters (e.g. echarts), in rooms and on the home page. Their code runs in the app with the rights of the user logged in to web.": "Kacheln mit Diagrammen, Karten, Kalendern und mehr aus anderen Adaptern (z. B. echarts), in Räumen und auf der Startseite. Ihr Code läuft in der App mit den Rechten des in web angemeldeten Benutzers."
 }

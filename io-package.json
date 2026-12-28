@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "smartvis",
-        "version": "0.21.0",
+        "version": "0.22.0",
         "news": {
+            "0.22.0": {
+                "en": "CO₂ sensors without AQI are shown as air quality tiles; manual energy sources can be entered in the instance settings; temperature and humidity source selectable per room; customizations can be saved as default for new devices; Zigbee devices show \"not reachable\"",
+                "de": "CO₂-Sensoren ohne AQI erscheinen als Luftqualität-Kachel; manuelle Energiequellen in den Instanz-Einstellungen; Quelle für Temperatur und Luftfeuchtigkeit je Raum wählbar; Anpassungen als Standard für neue Geräte speicherbar; Zigbee-Geräte melden „nicht erreichbar“",
+                "ru": "Датчики CO₂ без AQI отображаются как плитки качества воздуха; ручные источники энергии в настройках экземпляра; источник температуры и влажности выбирается для каждой комнаты; настройки можно сохранить как стандарт для новых устройств; устройства Zigbee показывают «недоступно»",
+                "pt": "Sensores de CO₂ sem AQI aparecem como blocos de qualidade do ar; fontes de energia manuais nas configurações da instância; fonte de temperatura e humidade selecionável por divisão; personalizações podem ser guardadas como padrão para novos dispositivos; dispositivos Zigbee mostram \"não acessível\"",
+                "nl": "CO₂-sensoren zonder AQI verschijnen als luchtkwaliteit-tegels; handmatige energiebronnen in de instantie-instellingen; bron voor temperatuur en luchtvochtigheid per kamer kiesbaar; aanpassingen als standaard voor nieuwe apparaten opslaanbaar; Zigbee-apparaten tonen \"niet bereikbaar\"",
+                "fr": "Les capteurs de CO₂ sans AQI s'affichent comme tuiles de qualité de l'air ; sources d'énergie manuelles dans les paramètres de l'instance ; source de température et d'humidité choisissable par pièce ; personnalisations enregistrables comme standard pour les nouveaux appareils ; appareils Zigbee affichent « non accessible »",
+                "it": "I sensori di CO₂ senza AQI vengono mostrati come riquadri di qualità dell'aria; fonti di energia manuali nelle impostazioni dell'istanza; fonte di temperatura e umidità selezionabile per stanza; personalizzazioni salvabili come standard per nuovi dispositivi; dispositivi Zigbee mostrano \"non raggiungibile\"",
+                "es": "Los sensores de CO₂ sin AQI se muestran como mosaicos de calidad del aire; fuentes de energía manuales en los ajustes de la instancia; fuente de temperatura y humedad seleccionable por habitación; personalizaciones guardables como estándar para nuevos dispositivos; dispositivos Zigbee muestran \"no accesible\"",
+                "pl": "Czujniki CO₂ bez AQI są pokazywane jako kafelki jakości powietrza; ręczne źródła energii w ustawieniach instancji; źródło temperatury i wilgotności wybierane dla każdego pomieszczenia; dostosowania można zapisać jako standard dla nowych urządzeń; urządzenia Zigbee pokazują „niedostępne”",
+                "uk": "Датчики CO₂ без AQI відображаються як плитки якості повітря; ручні джерела енергії в налаштуваннях екземпляра; джерело температури та вологості вибирається для кожної кімнати; налаштування можна зберегти як стандарт для нових пристроїв; пристрої Zigbee показують «недоступно»",
+                "zh-cn": "没有 AQI 的 CO₂ 传感器显示为空气质量磁贴；实例设置中可填写手动能源；可按房间选择温度和湿度来源；可将自定义设置保存为新设备的默认值；Zigbee 设备显示“无法连接”"
+            },
             "0.21.0": {
                 "en": "Presence sensors (role sensor.presence) are shown as devices of their own, next to the motion sensors; type-detector updated to 6.4.0, so energy meters reporting active power with value.power.active are detected as electricity",
                 "de": "Präsenzsensoren (Rolle sensor.presence) werden als eigene Geräte angezeigt, neben den Bewegungsmeldern; type-detector auf 6.4.0 aktualisiert, sodass Leistungsmesser mit aktiver Leistung (value.power.active) als Strom erkannt werden",
@@ -80,19 +93,6 @@
                 "pl": "Czujniki wody, dymu i CO pokazują Alarm/OK, czujniki ruchu Ruch; ponowne wykrywanie najpóźniej 5 minut po pierwszej zmianie obiektów (dzięki GermanBluefox)",
                 "uk": "Датчики води, диму та CO показують «Тривога/Норма», датчики руху — «Рух»; повторне виявлення не пізніше ніж через 5 хвилин після першої зміни об'єктів (дякуємо GermanBluefox)",
                 "zh-cn": "水、烟雾和一氧化碳探测器显示“报警/正常”，运动传感器显示“有运动”；对象首次更改后最迟 5 分钟重新检测（感谢 GermanBluefox）"
-            },
-            "0.19.1": {
-                "en": "Security fix: customizations from the app can no longer use IDs such as \"__proto__\" that changed internal objects of the adapter (e.g. hid all devices until restart)",
-                "de": "Sicherheitskorrektur: Anpassungen aus der App können keine Kennungen wie „__proto__“ mehr nutzen, die interne Objekte des Adapters veränderten (z. B. alle Geräte bis zum Neustart ausblendeten)",
-                "ru": "Исправление безопасности: настройки из приложения больше не могут использовать идентификаторы вроде «__proto__», изменявшие внутренние объекты адаптера (например, скрывавшие все устройства до перезапуска)",
-                "pt": "Correção de segurança: as personalizações da aplicação já não podem usar IDs como \"__proto__\", que alteravam objetos internos do adaptador (p. ex. ocultavam todos os dispositivos até reiniciar)",
-                "nl": "Beveiligingscorrectie: aanpassingen uit de app kunnen geen ID's zoals \"__proto__\" meer gebruiken die interne objecten van de adapter wijzigden (bijv. alle apparaten tot een herstart verbergen)",
-                "fr": "Correctif de sécurité : les personnalisations de l'application ne peuvent plus utiliser des identifiants comme « __proto__ » qui modifiaient des objets internes de l'adaptateur (p. ex. masquaient tous les appareils jusqu'au redémarrage)",
-                "it": "Correzione di sicurezza: le personalizzazioni dall'app non possono più usare ID come \"__proto__\" che modificavano oggetti interni dell'adattatore (ad es. nascondevano tutti i dispositivi fino al riavvio)",
-                "es": "Corrección de seguridad: las personalizaciones de la aplicación ya no pueden usar ID como \"__proto__\", que modificaban objetos internos del adaptador (p. ej. ocultaban todos los dispositivos hasta reiniciar)",
-                "pl": "Poprawka bezpieczeństwa: dostosowania z aplikacji nie mogą już używać identyfikatorów takich jak „__proto__”, które zmieniały wewnętrzne obiekty adaptera (np. ukrywały wszystkie urządzenia do restartu)",
-                "uk": "Виправлення безпеки: налаштування із застосунку більше не можуть використовувати ідентифікатори на кшталт «__proto__», які змінювали внутрішні об'єкти адаптера (наприклад, приховували всі пристрої до перезапуску)",
-                "zh-cn": "安全修复：应用中的自定义设置不能再使用“__proto__”等标识符，这些标识符会更改适配器的内部对象（例如在重启前隐藏所有设备）"
             }
         },
         "titleLang": {
@@ -186,7 +186,15 @@
         "ignoreAdapters": "system,admin,discovery,backitup,history,influxdb,sql,web,vis,vis-2,material,iot",
         "rediscoverDelay": 10,
         "allowEdit": true,
-        "webComponents": false
+        "webComponents": false,
+        "energyName": "",
+        "energyPv": "",
+        "energyGridImport": "",
+        "energyGridExport": "",
+        "energyBatteryCharge": "",
+        "energyBatteryDischarge": "",
+        "energyBatterySoc": "",
+        "energyHome": ""
     },
     "objects": [],
     "instanceObjects": [
