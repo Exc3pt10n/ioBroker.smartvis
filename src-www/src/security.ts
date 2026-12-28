@@ -70,7 +70,7 @@ export function setSecurityMode(stations: SvSecurityStation[], mode: SecurityMod
 /** Gerätetypen im Bereich Sicherheit */
 export const ALARM_TYPES = ['fireAlarm', 'floodAlarm', 'coAlarm', 'warning'];
 export const OPENING_TYPES = ['window', 'windowTilt', 'door', 'lock', 'gate'];
-export const MOTION_TYPES = ['motion'];
+export const MOTION_TYPES = ['motion', 'presence'];
 
 /** Aktive Alarme: ausgelöste Stationen und Melder (Rauch, Wasser, CO) */
 export function activeAlarms(model: SvModel, states: States, devices: SvDevice[]): string[] {

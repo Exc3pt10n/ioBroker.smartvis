@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "smartvis",
-        "version": "0.20.3",
+        "version": "0.21.0",
         "news": {
+            "0.21.0": {
+                "en": "Presence sensors (role sensor.presence) are shown as devices of their own, next to the motion sensors; type-detector updated to 6.4.0, so energy meters reporting active power with value.power.active are detected as electricity",
+                "de": "Präsenzsensoren (Rolle sensor.presence) werden als eigene Geräte angezeigt, neben den Bewegungsmeldern; type-detector auf 6.4.0 aktualisiert, sodass Leistungsmesser mit aktiver Leistung (value.power.active) als Strom erkannt werden",
+                "ru": "Датчики присутствия (роль sensor.presence) отображаются как отдельные устройства рядом с датчиками движения; type-detector обновлён до 6.4.0, поэтому счётчики активной мощности (value.power.active) распознаются как электричество",
+                "pt": "Sensores de presença (papel sensor.presence) são apresentados como dispositivos próprios, ao lado dos sensores de movimento; type-detector atualizado para 6.4.0, pelo que os medidores de potência ativa (value.power.active) são detetados como eletricidade",
+                "nl": "Aanwezigheidsmelders (rol sensor.presence) worden als eigen apparaten getoond, naast de bewegingsmelders; type-detector bijgewerkt naar 6.4.0, zodat vermogensmeters met actief vermogen (value.power.active) als elektriciteit worden herkend",
+                "fr": "Les détecteurs de présence (rôle sensor.presence) sont affichés comme des appareils à part entière, à côté des détecteurs de mouvement ; type-detector mis à jour vers 6.4.0, les compteurs de puissance active (value.power.active) sont ainsi détectés comme de l'électricité",
+                "it": "I sensori di presenza (ruolo sensor.presence) vengono mostrati come dispositivi autonomi, accanto ai sensori di movimento; type-detector aggiornato a 6.4.0, così i misuratori di potenza attiva (value.power.active) vengono rilevati come elettricità",
+                "es": "Los sensores de presencia (rol sensor.presence) se muestran como dispositivos propios, junto a los sensores de movimiento; type-detector actualizado a 6.4.0, por lo que los medidores de potencia activa (value.power.active) se detectan como electricidad",
+                "pl": "Czujniki obecności (rola sensor.presence) są pokazywane jako osobne urządzenia, obok czujników ruchu; type-detector zaktualizowany do 6.4.0, więc liczniki mocy czynnej (value.power.active) są wykrywane jako prąd",
+                "uk": "Датчики присутності (роль sensor.presence) відображаються як окремі пристрої поруч із датчиками руху; type-detector оновлено до 6.4.0, тому лічильники активної потужності (value.power.active) розпізнаються як електрика",
+                "zh-cn": "存在传感器（角色 sensor.presence）会作为独立设备显示在运动传感器旁边；type-detector 已更新至 6.4.0，因此报告有功功率（value.power.active）的电表会被识别为电能"
+            },
             "0.20.3": {
                 "en": "eufy-next 0.10: readable labels for the new choices of the camera settings; power mode of battery cameras selectable",
                 "de": "eufy-next 0.10: verständliche Texte für die neuen Auswahlwerte der Kamera-Einstellungen; Energiemodus der Akku-Kameras wählbar",
@@ -80,19 +93,6 @@
                 "pl": "Poprawka bezpieczeństwa: dostosowania z aplikacji nie mogą już używać identyfikatorów takich jak „__proto__”, które zmieniały wewnętrzne obiekty adaptera (np. ukrywały wszystkie urządzenia do restartu)",
                 "uk": "Виправлення безпеки: налаштування із застосунку більше не можуть використовувати ідентифікатори на кшталт «__proto__», які змінювали внутрішні об'єкти адаптера (наприклад, приховували всі пристрої до перезапуску)",
                 "zh-cn": "安全修复：应用中的自定义设置不能再使用“__proto__”等标识符，这些标识符会更改适配器的内部对象（例如在重启前隐藏所有设备）"
-            },
-            "0.19.0": {
-                "en": "Cards from other adapters: web components (e.g. echarts charts, weather, calendars) on the home page, off by default; each card only accesses the states chosen in its settings",
-                "de": "Karten aus anderen Adaptern: Web-Components (z. B. echarts-Diagramme, Wetter, Kalender) auf der Startseite, standardmäßig aus; jede Karte greift nur auf die in ihren Einstellungen gewählten Datenpunkte zu",
-                "ru": "Карточки других адаптеров: веб-компоненты (например, графики echarts, погода, календари) на главной странице, по умолчанию выключены; каждая карточка получает доступ только к выбранным в её настройках состояниям",
-                "pt": "Cartões de outros adaptadores: componentes web (p. ex. gráficos echarts, meteorologia, calendários) na página inicial, desativados por defeito; cada cartão só acede aos estados escolhidos nas suas definições",
-                "nl": "Kaarten van andere adapters: webcomponenten (bijv. echarts-grafieken, weer, agenda's) op de startpagina, standaard uit; elke kaart heeft alleen toegang tot de in zijn instellingen gekozen states",
-                "fr": "Cartes d'autres adaptateurs : composants web (p. ex. graphiques echarts, météo, calendriers) sur la page d'accueil, désactivés par défaut ; chaque carte n'accède qu'aux états choisis dans ses paramètres",
-                "it": "Schede di altri adattatori: componenti web (ad es. grafici echarts, meteo, calendari) nella pagina iniziale, disattivati per impostazione predefinita; ogni scheda accede solo agli stati scelti nelle sue impostazioni",
-                "es": "Tarjetas de otros adaptadores: componentes web (p. ej. gráficos de echarts, tiempo, calendarios) en la página de inicio, desactivados por defecto; cada tarjeta solo accede a los estados elegidos en su configuración",
-                "pl": "Karty z innych adapterów: komponenty webowe (np. wykresy echarts, pogoda, kalendarze) na stronie głównej, domyślnie wyłączone; każda karta ma dostęp tylko do stanów wybranych w jej ustawieniach",
-                "uk": "Картки інших адаптерів: вебкомпоненти (наприклад, графіки echarts, погода, календарі) на головній сторінці, типово вимкнені; кожна картка має доступ лише до станів, вибраних у її налаштуваннях",
-                "zh-cn": "来自其他适配器的卡片：主页上的 Web 组件（例如 echarts 图表、天气、日历），默认关闭；每张卡片只能访问其设置中选择的状态"
             }
         },
         "titleLang": {

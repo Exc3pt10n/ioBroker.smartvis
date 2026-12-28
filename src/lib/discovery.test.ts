@@ -48,6 +48,10 @@ const objects: Record<string, Obj> = Object.fromEntries([
             native: {},
         } as unknown as Obj,
     ],
+    // Präsenzsensor (mmWave-Radar, type-detector 6.4.0)
+    folder('matter.0.Radar', 'device', 'Präsenzsensor Flur'),
+    folder('matter.0.Radar.1', 'channel', 'Präsenzsensor Flur'),
+    state('matter.0.Radar.1.ACTUAL', 'sensor.presence', 'boolean', false),
     // Ignorierter Adapter
     folder('system.host.x', 'device', 'Host'),
 ]);
@@ -77,6 +81,12 @@ describe('discovery', () => {
     it('names a blind that is called like its room "Rollladen"', () => {
         expect(byId['hm-rpc.0.BL1.3']?.type).to.equal('blind');
         expect(byId['hm-rpc.0.BL1.3'].name).to.equal('Rollladen');
+    });
+
+    it('detects presence sensors as their own device type', () => {
+        const presence = byId['matter.0.Radar.1'];
+        expect(presence?.type).to.equal('presence');
+        expect(presence?.states.map(s => s.id)).to.include('matter.0.Radar.1.ACTUAL');
     });
 
     it('collects state ids and a write whitelist', () => {

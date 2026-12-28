@@ -120,3 +120,16 @@ describe('candidate rules', () => {
         expect(ids).to.not.include('hue.0.Bewegungsmelder');
     });
 });
+
+describe('philips-hue presence sensors', () => {
+    const presence: [string, Obj][] = [
+        o('philips-hue.0.sensors.Praesenz_Flur', 'channel', { name: 'Präsenz Flur' }, { type: 'device' }),
+        st('philips-hue.0.sensors.Praesenz_Flur.presence', 'sensor.presence', 'boolean', false),
+    ];
+    const result = discover(Object.fromEntries(presence), { language: 'de', ignoreAdapters: [] });
+
+    it('keeps a presence-only sensor as its own device', () => {
+        const device = result.model.devices.find(d => d.id === 'philips-hue.0.sensors.Praesenz_Flur');
+        expect(device?.type).to.equal('presence');
+    });
+});
