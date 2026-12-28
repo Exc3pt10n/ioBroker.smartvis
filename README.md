@@ -73,7 +73,7 @@ See [DEVELOPMENT.md](DEVELOPMENT.md).
 
 ### **WORK IN PROGRESS**
 
-- (@GermanBluefox) Presence sensors (role `sensor.presence`) are shown as devices of their own, next to the motion sensors
+- (@GermanBluefox) type-detector updated to 6.4.0: presence sensors (role `sensor.presence`) are shown as devices of their own, next to the motion sensors; energy meters reporting active power with `value.power.active` are detected as electricity
 
 ### 0.20.3 (2026-12-24)
 

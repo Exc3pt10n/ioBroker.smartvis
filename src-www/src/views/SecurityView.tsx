@@ -192,7 +192,7 @@ export function SecurityView(): React.JSX.Element {
         },
         {
             key: 'motion',
-            label: t('Motion sensors'),
+            label: t('Motion & presence sensors'),
             node: motions.length ? (
                 <section
                     className="group"
@@ -202,7 +202,7 @@ export function SecurityView(): React.JSX.Element {
                         id="sec-motion"
                         className="subtitle"
                     >
-                        🏃 {t('Motion sensors')} <span className="group__count">{motions.length}</span>
+                        🏃 {t('Motion & presence sensors')} <span className="group__count">{motions.length}</span>
                     </h2>
                     <Tiles
                         devices={motions}

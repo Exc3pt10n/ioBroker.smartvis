@@ -435,6 +435,7 @@ export const DE: Record<string, string> = {
     'Motion sensor': 'Bewegungsmelder',
     'Presence sensor': 'Präsenzmelder',
     'Motion sensors': 'Bewegungsmelder',
+    'Motion & presence sensors': 'Bewegungs- und Präsenzmelder',
     'Move {name} back': '{name} nach hinten',
     'Move {name} down': '{name} nach unten',
     'Move {name} forward': '{name} nach vorne',
