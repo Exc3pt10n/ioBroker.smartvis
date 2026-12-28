@@ -143,6 +143,13 @@ export function applyClientAction(
                     Object.entries(store.clients).map(([id, c]) => [id, { ...c, overrides: emptyOverrides() }]),
                 ),
             };
+        case 'saveDefault': {
+            if (!own || !clientId) {
+                throw new Error(t('This device is not registered'));
+            }
+            // Neue Endgeräte starten künftig mit dieser Kopie; bestehende Geräte bleiben unverändert
+            return { ...store, shared: copy(own.overrides) };
+        }
         case 'copyFrom': {
             const source = clientOf(store, request.id);
             if (!source) {

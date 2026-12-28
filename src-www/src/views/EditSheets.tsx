@@ -1,5 +1,5 @@
 import { t, tn } from '../../../src/shared/i18n';
-import { ROOM_ICON_CHOICES, roomDevices, roomIcon } from '../rooms';
+import { ROOM_ICON_CHOICES, climateSources, roomDevices, roomIcon } from '../rooms';
 import { useState } from 'react';
 import type { SvDevice, SvEdit, SvRoom } from '../../../src/shared/protocol';
 
@@ -221,6 +221,9 @@ export function EditRoomSheet({ room, onClose }: { room: SvRoom; onClose: () => 
         name: t('Room from device names'),
         custom: t('Room created by you'),
     }[current.source];
+    // Wählbare Quellen für Raumtemperatur und Luftfeuchtigkeit (nur Geräte dieses Raums)
+    const sources =
+        zone || !model ? { temperature: [], humidity: [] } : climateSources(roomDevices(current, model.devices));
 
     return (
         <Sheet
@@ -273,6 +276,60 @@ export function EditRoomSheet({ room, onClose }: { room: SvRoom; onClose: () => 
                     ))}
                 </div>
             </div>
+            {(sources.temperature.length > 0 || sources.humidity.length > 0) && (
+                <div className="detail__controls">
+                    {(['temperature', 'humidity'] as const).map(kind => {
+                        const options = sources[kind];
+                        if (!options.length) {
+                            return null;
+                        }
+                        const chosen =
+                            (kind === 'temperature' ? current.temperatureState : current.humidityState) || '';
+                        return (
+                            <div
+                                key={kind}
+                                className="setting setting--select"
+                            >
+                                <label
+                                    className="setting__text"
+                                    htmlFor={`room-${kind}`}
+                                >
+                                    {kind === 'temperature' ? t('Temperature source') : t('Humidity source')}
+                                </label>
+                                <select
+                                    id={`room-${kind}`}
+                                    className="field__input"
+                                    value={chosen}
+                                    onChange={e => {
+                                        const value = e.target.value || null;
+                                        connection.edit({
+                                            kind: 'room',
+                                            id: current.id,
+                                            patch:
+                                                kind === 'temperature'
+                                                    ? { temperatureState: value }
+                                                    : { humidityState: value },
+                                        });
+                                    }}
+                                >
+                                    <option value="">{t('Automatic')}</option>
+                                    {options.map(o => (
+                                        <option
+                                            key={o.id}
+                                            value={o.id}
+                                        >
+                                            {o.label}
+                                        </option>
+                                    ))}
+                                    {chosen && !options.some(o => o.id === chosen) && (
+                                        <option value={chosen}>{t('Chosen source')}</option>
+                                    )}
+                                </select>
+                            </div>
+                        );
+                    })}
+                </div>
+            )}
             {current.source === 'custom' && (
                 <button
                     type="button"

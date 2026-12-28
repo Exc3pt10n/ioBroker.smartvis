@@ -72,6 +72,30 @@ describe('Anpassungen je Endgerät', () => {
         expect(Object.keys(store.clients)).to.deep.equal([PHONE]);
     });
 
+    it('speichert die eigenen Anpassungen als Ausgangsbasis für neue Geräte', () => {
+        let store = registerClient(emptyStoreWith(), PHONE, 'iPhone', 1000);
+        store = withOverrides(
+            store,
+            PHONE,
+            applyEdit(overridesFor(store, PHONE), { kind: 'device', id: 'hue.0.Lampe', patch: { hidden: true } }),
+        );
+        store = registerClient(store, DESK, 'Desktop', 2000);
+        store = applyClientAction(store, PHONE, { action: 'saveDefault' });
+        expect(store.shared.devices['hue.0.Lampe'].hidden).to.equal(true);
+        // Bestehende Geräte behalten ihre Anpassungen, neue starten mit der Kopie
+        expect(overridesFor(store, DESK).devices['hue.0.Lampe']).to.equal(undefined);
+        store = registerClient(store, 'client-neu', 'Tablet', 3000);
+        expect(overridesFor(store, 'client-neu').devices['hue.0.Lampe'].hidden).to.equal(true);
+        // Rückgabe ist eine Kopie: spätere Änderungen am Gerät wirken nicht in die Ausgangsbasis
+        store = withOverrides(
+            store,
+            PHONE,
+            applyEdit(overridesFor(store, PHONE), { kind: 'device', id: 'hue.0.Lampe', patch: { hidden: null } }),
+        );
+        expect(store.shared.devices['hue.0.Lampe'].hidden).to.equal(true);
+        expect(() => applyClientAction(store, undefined, { action: 'saveDefault' })).to.throw();
+    });
+
     it('meldet bekannte Geräte erneut an, ohne ihre Anpassungen zu überschreiben', () => {
         let store = registerClient(emptyStoreWith(), PHONE, 'iPhone', 1000);
         store = withOverrides(store, PHONE, legacy);

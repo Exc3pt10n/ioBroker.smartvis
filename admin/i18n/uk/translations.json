@@ -13,6 +13,16 @@
     "System language": "Мова системи",
     "Deutsch": "Deutsch",
     "English": "English",
+    "Energy (manual)": "Енергія (вручну)",
+    "State IDs of the data points, e.g. opendtu.0.total.power. Empty fields are ignored. Both grid directions and battery charging/discharging need their own state.": "ID станів точок даних, напр. opendtu.0.total.power. Порожні поля ігноруються. Для обох напрямків мережі та заряджання/розряджання батареї потрібен окремий стан.",
+    "Energy system name": "Назва енергосистеми",
+    "PV power": "Потужність ФЕС",
+    "Grid import power": "Потужність споживання з мережі",
+    "Grid export power": "Потужність віддачі в мережу",
+    "Battery charge power": "Потужність заряджання батареї",
+    "Battery discharge power": "Потужність розряджання батареї",
+    "Battery state of charge": "Рівень заряду батареї",
+    "Consumption power": "Потужність споживання",
     "Allow web components of other adapters": "Дозволити вебкомпоненти інших адаптерів",
     "Tiles with charts, maps, calendars and more from other adapters (e.g. echarts), in rooms and on the home page. Their code runs in the app with the rights of the user logged in to web.": "Плитки з графіками, мапами, календарями та іншим вмістом з інших адаптерів (наприклад, echarts) у кімнатах і на головній сторінці. Їхній код виконується в застосунку з правами користувача, який увійшов у web."
 }

@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "smartvis",
-        "version": "0.20.3",
+        "version": "0.21.0",
         "news": {
+            "0.21.0": {
+                "en": "CO₂ sensors without AQI are shown as air quality tiles; manual energy sources can be entered in the instance settings; temperature and humidity source selectable per room; customizations can be saved as default for new devices; Zigbee devices show \"not reachable\"",
+                "de": "CO₂-Sensoren ohne AQI erscheinen als Luftqualität-Kachel; manuelle Energiequellen in den Instanz-Einstellungen; Quelle für Temperatur und Luftfeuchtigkeit je Raum wählbar; Anpassungen als Standard für neue Geräte speicherbar; Zigbee-Geräte melden „nicht erreichbar“",
+                "ru": "Датчики CO₂ без AQI отображаются как плитки качества воздуха; ручные источники энергии в настройках экземпляра; источник температуры и влажности выбирается для каждой комнаты; настройки можно сохранить как стандарт для новых устройств; устройства Zigbee показывают «недоступно»",
+                "pt": "Sensores de CO₂ sem AQI aparecem como blocos de qualidade do ar; fontes de energia manuais nas configurações da instância; fonte de temperatura e humidade selecionável por divisão; personalizações podem ser guardadas como padrão para novos dispositivos; dispositivos Zigbee mostram \"não acessível\"",
+                "nl": "CO₂-sensoren zonder AQI verschijnen als luchtkwaliteit-tegels; handmatige energiebronnen in de instantie-instellingen; bron voor temperatuur en luchtvochtigheid per kamer kiesbaar; aanpassingen als standaard voor nieuwe apparaten opslaanbaar; Zigbee-apparaten tonen \"niet bereikbaar\"",
+                "fr": "Les capteurs de CO₂ sans AQI s'affichent comme tuiles de qualité de l'air ; sources d'énergie manuelles dans les paramètres de l'instance ; source de température et d'humidité choisissable par pièce ; personnalisations enregistrables comme standard pour les nouveaux appareils ; appareils Zigbee affichent « non accessible »",
+                "it": "I sensori di CO₂ senza AQI vengono mostrati come riquadri di qualità dell'aria; fonti di energia manuali nelle impostazioni dell'istanza; fonte di temperatura e umidità selezionabile per stanza; personalizzazioni salvabili come standard per nuovi dispositivi; dispositivi Zigbee mostrano \"non raggiungibile\"",
+                "es": "Los sensores de CO₂ sin AQI se muestran como mosaicos de calidad del aire; fuentes de energía manuales en los ajustes de la instancia; fuente de temperatura y humedad seleccionable por habitación; personalizaciones guardables como estándar para nuevos dispositivos; dispositivos Zigbee muestran \"no accesible\"",
+                "pl": "Czujniki CO₂ bez AQI są pokazywane jako kafelki jakości powietrza; ręczne źródła energii w ustawieniach instancji; źródło temperatury i wilgotności wybierane dla każdego pomieszczenia; dostosowania można zapisać jako standard dla nowych urządzeń; urządzenia Zigbee pokazują „niedostępne”",
+                "uk": "Датчики CO₂ без AQI відображаються як плитки якості повітря; ручні джерела енергії в налаштуваннях екземпляра; джерело температури та вологості вибирається для кожної кімнати; налаштування можна зберегти як стандарт для нових пристроїв; пристрої Zigbee показують «недоступно»",
+                "zh-cn": "没有 AQI 的 CO₂ 传感器显示为空气质量磁贴；实例设置中可填写手动能源；可按房间选择温度和湿度来源；可将自定义设置保存为新设备的默认值；Zigbee 设备显示“无法连接”"
+            },
             "0.20.3": {
                 "en": "eufy-next 0.10: readable labels for the new choices of the camera settings; power mode of battery cameras selectable",
                 "de": "eufy-next 0.10: verständliche Texte für die neuen Auswahlwerte der Kamera-Einstellungen; Energiemodus der Akku-Kameras wählbar",
@@ -80,19 +93,6 @@
                 "pl": "Poprawka bezpieczeństwa: dostosowania z aplikacji nie mogą już używać identyfikatorów takich jak „__proto__”, które zmieniały wewnętrzne obiekty adaptera (np. ukrywały wszystkie urządzenia do restartu)",
                 "uk": "Виправлення безпеки: налаштування із застосунку більше не можуть використовувати ідентифікатори на кшталт «__proto__», які змінювали внутрішні об'єкти адаптера (наприклад, приховували всі пристрої до перезапуску)",
                 "zh-cn": "安全修复：应用中的自定义设置不能再使用“__proto__”等标识符，这些标识符会更改适配器的内部对象（例如在重启前隐藏所有设备）"
-            },
-            "0.19.0": {
-                "en": "Cards from other adapters: web components (e.g. echarts charts, weather, calendars) on the home page, off by default; each card only accesses the states chosen in its settings",
-                "de": "Karten aus anderen Adaptern: Web-Components (z. B. echarts-Diagramme, Wetter, Kalender) auf der Startseite, standardmäßig aus; jede Karte greift nur auf die in ihren Einstellungen gewählten Datenpunkte zu",
-                "ru": "Карточки других адаптеров: веб-компоненты (например, графики echarts, погода, календари) на главной странице, по умолчанию выключены; каждая карточка получает доступ только к выбранным в её настройках состояниям",
-                "pt": "Cartões de outros adaptadores: componentes web (p. ex. gráficos echarts, meteorologia, calendários) na página inicial, desativados por defeito; cada cartão só acede aos estados escolhidos nas suas definições",
-                "nl": "Kaarten van andere adapters: webcomponenten (bijv. echarts-grafieken, weer, agenda's) op de startpagina, standaard uit; elke kaart heeft alleen toegang tot de in zijn instellingen gekozen states",
-                "fr": "Cartes d'autres adaptateurs : composants web (p. ex. graphiques echarts, météo, calendriers) sur la page d'accueil, désactivés par défaut ; chaque carte n'accède qu'aux états choisis dans ses paramètres",
-                "it": "Schede di altri adattatori: componenti web (ad es. grafici echarts, meteo, calendari) nella pagina iniziale, disattivati per impostazione predefinita; ogni scheda accede solo agli stati scelti nelle sue impostazioni",
-                "es": "Tarjetas de otros adaptadores: componentes web (p. ej. gráficos de echarts, tiempo, calendarios) en la página de inicio, desactivados por defecto; cada tarjeta solo accede a los estados elegidos en su configuración",
-                "pl": "Karty z innych adapterów: komponenty webowe (np. wykresy echarts, pogoda, kalendarze) na stronie głównej, domyślnie wyłączone; każda karta ma dostęp tylko do stanów wybranych w jej ustawieniach",
-                "uk": "Картки інших адаптерів: вебкомпоненти (наприклад, графіки echarts, погода, календарі) на головній сторінці, типово вимкнені; кожна картка має доступ лише до станів, вибраних у її налаштуваннях",
-                "zh-cn": "来自其他适配器的卡片：主页上的 Web 组件（例如 echarts 图表、天气、日历），默认关闭；每张卡片只能访问其设置中选择的状态"
             }
         },
         "titleLang": {
@@ -186,7 +186,15 @@
         "ignoreAdapters": "system,admin,discovery,backitup,history,influxdb,sql,web,vis,vis-2,material,iot",
         "rediscoverDelay": 10,
         "allowEdit": true,
-        "webComponents": false
+        "webComponents": false,
+        "energyName": "",
+        "energyPv": "",
+        "energyGridImport": "",
+        "energyGridExport": "",
+        "energyBatteryCharge": "",
+        "energyBatteryDischarge": "",
+        "energyBatterySoc": "",
+        "energyHome": ""
     },
     "objects": [],
     "instanceObjects": [

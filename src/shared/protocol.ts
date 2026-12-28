@@ -28,6 +28,10 @@ export interface SvRoom {
     kind?: 'zone';
     /** Geräte-IDs der Lampen einer Zone */
     members?: string[];
+    /** Vom Nutzer gewählte Quelle für die Temperatur in der Raumübersicht (State-ID) */
+    temperatureState?: string;
+    /** Vom Nutzer gewählte Quelle für die Luftfeuchtigkeit in der Raumübersicht (State-ID) */
+    humidityState?: string;
 }
 
 /** Wo der Verlauf eines Werts aufgezeichnet wird */
@@ -532,6 +536,10 @@ export interface SvRoomOverride {
     order?: number;
     /** Vom Nutzer angelegter Raum */
     custom?: boolean;
+    /** State-ID der Raumtemperatur; ohne Angabe die automatische Auswahl (Thermostat, Sensor …) */
+    temperatureState?: string;
+    /** State-ID der Luftfeuchtigkeit; ohne Angabe die automatische Auswahl */
+    humidityState?: string;
 }
 
 /** Anzeige-Einstellungen der App (gelten für alle Geräte/Browser) */
@@ -593,7 +601,9 @@ export type SvClientAction =
     | { action: 'reset' }
     | { action: 'resetAll' }
     | { action: 'copyFrom'; id: string }
-    | { action: 'remove'; id: string };
+    | { action: 'remove'; id: string }
+    /** Eigene Anpassungen als Ausgangsbasis für neue Endgeräte speichern */
+    | { action: 'saveDefault' };
 
 /**
  * Änderung aus dem Bearbeiten-Modus; null löscht ein Feld (zurück zur Erkennung).

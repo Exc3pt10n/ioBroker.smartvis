@@ -100,6 +100,44 @@ function numberOf(states: States, id: string | undefined): number | undefined {
 /** Bevorzugte Quelle für die Raumtemperatur: Thermostat, dann Sensor, dann Klimagerät */
 const TEMP_PRIORITY = ['thermostat', 'temperature', 'humidity', 'airCondition'];
 
+/** Vom Nutzer gewählte Quellen für Temperatur und Luftfeuchtigkeit eines Raums (State-IDs) */
+export interface ClimateSource {
+    temperatureState?: string;
+    humidityState?: string;
+}
+
+export interface ClimateOption {
+    /** State-ID */
+    id: string;
+    /** Anzeige, z. B. "Raumklimasensor (°C)" */
+    label: string;
+}
+
+/**
+ * Wählbare Quellen für Raumtemperatur und Luftfeuchtigkeit: lesbare Werte der Geräte im Raum
+ * (z. B. Heizkörperthermostat, Raumklimasensor). Außentemperatur von Klimageräten bleibt außen vor.
+ */
+export function climateSources(devices: SvDevice[]): { temperature: ClimateOption[]; humidity: ClimateOption[] } {
+    const temperature: ClimateOption[] = [];
+    const humidity: ClimateOption[] = [];
+    const seen = new Set<string>();
+    for (const d of devices) {
+        for (const s of d.states) {
+            if (s.write || s.name === 'OUTDOOR' || seen.has(s.id)) {
+                continue;
+            }
+            const role = s.role || '';
+            const list = /temperature/.test(role) ? temperature : /humidity/.test(role) ? humidity : undefined;
+            if (!list) {
+                continue;
+            }
+            seen.add(s.id);
+            list.push({ id: s.id, label: s.unit ? `${d.name} (${s.unit})` : d.name });
+        }
+    }
+    return { temperature, humidity };
+}
+
 /**
  * Was ist in diesem Raum los? (nur sichtbare Geräte)
  *
@@ -107,11 +145,20 @@ const TEMP_PRIORITY = ['thermostat', 'temperature', 'humidity', 'airCondition'];
  * @param states aktuelle Werte
  * @param shownIds alle sichtbaren Geräte der App: Eine Lichtgruppe ("Alle Lichter") zählt nicht als eigene Lampe,
  *   sobald eine ihrer Lampen irgendwo sichtbar ist – auch wenn sie in einem anderen Raum steht
+ * @param climate vom Nutzer gewählte Quellen für Temperatur/Luftfeuchtigkeit; fehlt ein Wert, gilt die Automatik
  */
-export function roomStatus(devices: SvDevice[], states: States, shownIds?: Set<string>): RoomStatus {
+export function roomStatus(
+    devices: SvDevice[],
+    states: States,
+    shownIds?: Set<string>,
+    climate?: ClimateSource,
+): RoomStatus {
     const visible = devices.filter(d => !d.hidden);
     const visibleIds = new Set([...visible.map(d => d.id), ...(shownIds ?? [])]);
     const status: RoomStatus = { lights: [], open: 0, playing: 0, problems: 0 };
+    // Gewählte Quelle hat Vorrang; ohne (aktuellen) Wert greift die automatische Auswahl unten
+    status.temperature = numberOf(states, climate?.temperatureState);
+    status.humidity = numberOf(states, climate?.humidityState);
 
     const sorted = [...visible].sort(
         (a, b) => (TEMP_PRIORITY.indexOf(a.type) + 1 || 99) - (TEMP_PRIORITY.indexOf(b.type) + 1 || 99),

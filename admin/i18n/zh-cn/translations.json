@@ -13,6 +13,16 @@
     "System language": "系统语言",
     "Deutsch": "Deutsch",
     "English": "English",
+    "Energy (manual)": "能源（手动）",
+    "State IDs of the data points, e.g. opendtu.0.total.power. Empty fields are ignored. Both grid directions and battery charging/discharging need their own state.": "数据点的状态 ID，例如 opendtu.0.total.power。空字段将被忽略。电网的两个方向和电池充/放电都需要各自的状态。",
+    "Energy system name": "能源系统名称",
+    "PV power": "光伏功率",
+    "Grid import power": "电网输入功率",
+    "Grid export power": "电网输出功率",
+    "Battery charge power": "电池充电功率",
+    "Battery discharge power": "电池放电功率",
+    "Battery state of charge": "电池电量",
+    "Consumption power": "用电功率",
     "Allow web components of other adapters": "允许其他适配器的 Web 组件",
     "Tiles with charts, maps, calendars and more from other adapters (e.g. echarts), in rooms and on the home page. Their code runs in the app with the rights of the user logged in to web.": "来自其他适配器（例如 echarts）的图表、地图、日历等磁贴，可放在房间和主页上。它们的代码在应用中以登录 web 的用户权限运行。"
 }

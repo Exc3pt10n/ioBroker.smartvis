@@ -13,6 +13,16 @@
     "System language": "Язык системы",
     "Deutsch": "Deutsch",
     "English": "English",
+    "Energy (manual)": "Энергия (вручную)",
+    "State IDs of the data points, e.g. opendtu.0.total.power. Empty fields are ignored. Both grid directions and battery charging/discharging need their own state.": "ID состояний точек данных, напр. opendtu.0.total.power. Пустые поля игнорируются. Для обоих направлений сети и заряда/разряда батареи нужен отдельный датчик.",
+    "Energy system name": "Название энергосистемы",
+    "PV power": "Мощность ФЭС",
+    "Grid import power": "Мощность потребления из сети",
+    "Grid export power": "Мощность отдачи в сеть",
+    "Battery charge power": "Мощность зарядки батареи",
+    "Battery discharge power": "Мощность разрядки батареи",
+    "Battery state of charge": "Заряд батареи",
+    "Consumption power": "Мощность потребления",
     "Allow web components of other adapters": "Разрешить веб-компоненты других адаптеров",
     "Tiles with charts, maps, calendars and more from other adapters (e.g. echarts), in rooms and on the home page. Their code runs in the app with the rights of the user logged in to web.": "Плитки с графиками, картами, календарями и другим содержимым из других адаптеров (например, echarts) в комнатах и на главной странице. Их код выполняется в приложении с правами пользователя, вошедшего в web."
 }

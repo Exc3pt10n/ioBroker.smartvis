@@ -167,6 +167,16 @@ class SmartVis extends utils.Adapter {
         this.discovery = discover(objects, {
             language: this.uiLanguage,
             ignoreAdapters: [this.name, ...(this.config.ignoreAdapters || '').split(',')],
+            energy: {
+                name: this.config.energyName,
+                pv: this.config.energyPv,
+                gridImport: this.config.energyGridImport,
+                gridExport: this.config.energyGridExport,
+                batteryCharge: this.config.energyBatteryCharge,
+                batteryDischarge: this.config.energyBatteryDischarge,
+                soc: this.config.energyBatterySoc,
+                home: this.config.energyHome,
+            },
         });
 
         this.snapshots?.setCameras(this.discovery.model.cameras ?? []);

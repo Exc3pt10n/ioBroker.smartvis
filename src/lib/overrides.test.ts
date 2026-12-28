@@ -55,6 +55,27 @@ describe('overrides', () => {
         expect(o.devices).to.deep.equal({});
     });
 
+    it('speichert die gewählte Klima-Quelle je Raum und verwirft ungültige IDs', () => {
+        let o = applyEdit(emptyOverrides(), {
+            kind: 'room',
+            id: 'enum.rooms.kitchen',
+            patch: { temperatureState: ' sensor.raum.temp ', humidityState: 'sensor.raum.hum' },
+        });
+        expect(o.rooms['enum.rooms.kitchen'].temperatureState).to.equal('sensor.raum.temp');
+        const m = applyOverrides(model, o, true);
+        const kitchen = m.rooms.find(r => r.id === 'enum.rooms.kitchen')!;
+        expect(kitchen.temperatureState).to.equal('sensor.raum.temp');
+        expect(kitchen.humidityState).to.equal('sensor.raum.hum');
+        o = applyEdit(o, {
+            kind: 'room',
+            id: 'enum.rooms.kitchen',
+            patch: { temperatureState: 'kein gültiger wert!' },
+        });
+        expect(o.rooms['enum.rooms.kitchen'].temperatureState).to.equal(undefined);
+        o = applyEdit(o, { kind: 'room', id: 'enum.rooms.kitchen', patch: { humidityState: null } });
+        expect(o.rooms['enum.rooms.kitchen']).to.equal(undefined);
+    });
+
     it('can move a device to "no room" explicitly', () => {
         const o = applyEdit(emptyOverrides(), { kind: 'device', id: 'a', patch: { roomId: null } });
         expect(applyOverrides(model, o, true).devices.find(d => d.id === 'a')!.roomId).to.equal(null);

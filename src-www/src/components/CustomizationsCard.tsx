@@ -132,6 +132,23 @@ export function CustomizationsCard({ client }: { client: SvClientInfo }): React.
                         </button>
                         <button
                             type="button"
+                            className="action"
+                            onClick={() => {
+                                if (
+                                    window.confirm(
+                                        t(
+                                            'Use the customizations of this device as default for new devices? Existing devices keep their own customizations.',
+                                        ),
+                                    )
+                                ) {
+                                    connection.client({ action: 'saveDefault' });
+                                }
+                            }}
+                        >
+                            📌 {t('Set as default for new devices')}
+                        </button>
+                        <button
+                            type="button"
                             className="action action--danger"
                             onClick={() => {
                                 if (

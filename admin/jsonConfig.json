@@ -94,6 +94,93 @@
             "md": 12,
             "lg": 12,
             "xl": 12
+        },
+        "_energy": {
+            "type": "header",
+            "text": "Energy (manual)",
+            "size": 3,
+            "newLine": true
+        },
+        "_energyHelp": {
+            "type": "staticText",
+            "text": "State IDs of the data points, e.g. opendtu.0.total.power. Empty fields are ignored. Both grid directions and battery charging/discharging need their own state.",
+            "xs": 12,
+            "sm": 12,
+            "md": 12,
+            "lg": 12,
+            "xl": 12
+        },
+        "energyName": {
+            "type": "text",
+            "label": "Energy system name",
+            "xs": 12,
+            "sm": 12,
+            "md": 6,
+            "lg": 4,
+            "xl": 4
+        },
+        "energyPv": {
+            "type": "text",
+            "label": "PV power",
+            "xs": 12,
+            "sm": 12,
+            "md": 6,
+            "lg": 4,
+            "xl": 4
+        },
+        "energyGridImport": {
+            "type": "text",
+            "label": "Grid import power",
+            "xs": 12,
+            "sm": 12,
+            "md": 6,
+            "lg": 4,
+            "xl": 4
+        },
+        "energyGridExport": {
+            "type": "text",
+            "label": "Grid export power",
+            "xs": 12,
+            "sm": 12,
+            "md": 6,
+            "lg": 4,
+            "xl": 4
+        },
+        "energyBatteryCharge": {
+            "type": "text",
+            "label": "Battery charge power",
+            "xs": 12,
+            "sm": 12,
+            "md": 6,
+            "lg": 4,
+            "xl": 4
+        },
+        "energyBatteryDischarge": {
+            "type": "text",
+            "label": "Battery discharge power",
+            "xs": 12,
+            "sm": 12,
+            "md": 6,
+            "lg": 4,
+            "xl": 4
+        },
+        "energyBatterySoc": {
+            "type": "text",
+            "label": "Battery state of charge",
+            "xs": 12,
+            "sm": 12,
+            "md": 6,
+            "lg": 4,
+            "xl": 4
+        },
+        "energyHome": {
+            "type": "text",
+            "label": "Consumption power",
+            "xs": 12,
+            "sm": 12,
+            "md": 6,
+            "lg": 4,
+            "xl": 4
         }
     }
 }

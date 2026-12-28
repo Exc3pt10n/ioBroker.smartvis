@@ -27,6 +27,7 @@ export const TYPE_LABELS: Record<string, string> = {
     door: t('Door'),
     motion: t('Motion'),
     lock: t('Lock'),
+    airQuality: t('Air quality'),
     media: t('Media'),
     electricity: t('Energy'),
     info: t('Info'),
