@@ -71,6 +71,11 @@ See [DEVELOPMENT.md](DEVELOPMENT.md).
     ### **WORK IN PROGRESS**
 -->
 
+### 0.24.0 (2026-12-29)
+
+- (Exc3pt10n) Energy flow: the card is now also on the mobile home page, like every other section per device hideable and reorderable
+- (Exc3pt10n) Action buttons: tiles in rooms and favourites that write a fixed value to any data point (button states, script triggers, Wake-on-LAN), with own name and symbol, optional confirmation before running and optional `ack: true`; writes use the rights of the user logged in to web
+
 ### 0.23.1 (2026-12-29)
 
 - (Exc3pt10n) Security: dependency `node-forge` updated (npm audit)

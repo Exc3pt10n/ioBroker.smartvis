@@ -1,6 +1,8 @@
 import { t } from '../shared/i18n';
 import {
     CARD_WIDTHS,
+    type SvAction,
+    type SvActionOverride,
     type SvCardWidth,
     type SvDevice,
     type SvEdit,
@@ -36,6 +38,10 @@ export function parseOverrides(raw: string | Buffer | undefined | null): SvOverr
         const tiles = parseTiles(data.tiles);
         if (tiles) {
             result.tiles = tiles;
+        }
+        const actions = parseActions(data.actions);
+        if (actions) {
+            result.actions = actions;
         }
         const ui = parseUi(data.ui);
         if (ui) {
@@ -114,11 +120,14 @@ const MAX_NAME = 60;
 
 /** IDs der Web-Component-Kacheln */
 const TILE_ID = /^tile:[a-z0-9]{1,24}$/;
+/** IDs der Aktions-Kacheln */
+const ACTION_ID = /^action:[a-z0-9]{1,24}$/;
 /** Name eines Custom Elements: klein, mit Bindestrich */
 const TAG = /^[a-z][a-z0-9._]*-[a-z0-9._-]*$/;
 const ADAPTER = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 const SETTING_KEY = /^[\w.$-]{1,64}$/;
 const MAX_TILES = 100;
+const MAX_ACTIONS = 100;
 const MAX_SETTINGS = 60;
 const MAX_SETTING_LENGTH = 4000;
 
@@ -197,6 +206,78 @@ function parseTiles(raw: unknown): Record<string, SvTileOverride> | undefined {
         }
     }
     return Object.keys(tiles).length ? tiles : undefined;
+}
+
+/** Einen festen Aktionswert prüfen: Wahrheitswert, endliche Zahl oder Text (max. 200 Zeichen) */
+function cleanValue(raw: unknown): string | number | boolean | undefined {
+    if (typeof raw === 'boolean') {
+        return raw;
+    }
+    if (typeof raw === 'number') {
+        return Number.isFinite(raw) ? raw : undefined;
+    }
+    if (typeof raw === 'string') {
+        return raw.length <= 200 ? raw : undefined;
+    }
+    return undefined;
+}
+
+/** Eine Aktions-Kachel prüfen; ohne Raum ist sie immer Favorit (sonst wäre sie nirgends zu sehen) */
+function cleanAction(raw: unknown): SvActionOverride | undefined {
+    if (!raw || typeof raw !== 'object') {
+        return undefined;
+    }
+    const r = raw as Partial<Record<keyof SvActionOverride, unknown>>;
+    const name = cleanName(r.name);
+    const state = cleanStateId(r.state);
+    const value = cleanValue(r.value);
+    if (!name || !state || value === undefined) {
+        return undefined;
+    }
+    const action: SvActionOverride = { name, state, value };
+    // Ein Emoji (wie beim Raum-Symbol) – kein Text, keine Markup-Reste
+    const icon = typeof r.icon === 'string' ? r.icon.trim() : '';
+    if (icon && icon.length <= 16 && !/[\p{L}\p{N}<>&"']/u.test(icon)) {
+        action.icon = icon;
+    }
+    if (r.ack === true) {
+        action.ack = true;
+    }
+    if (r.confirm === true) {
+        action.confirm = true;
+    }
+    if (typeof r.roomId === 'string' && r.roomId && r.roomId.length <= 200) {
+        action.roomId = r.roomId;
+    }
+    if (r.favorite === true || !action.roomId) {
+        action.favorite = true;
+    }
+    if (r.hidden === true) {
+        action.hidden = true;
+    }
+    const order = finite(r.order);
+    if (order !== undefined) {
+        action.order = order;
+    }
+    const favoriteOrder = finite(r.favoriteOrder);
+    if (favoriteOrder !== undefined && action.favorite) {
+        action.favoriteOrder = favoriteOrder;
+    }
+    return action;
+}
+
+function parseActions(raw: unknown): Record<string, SvActionOverride> | undefined {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+        return undefined;
+    }
+    const actions: Record<string, SvActionOverride> = {};
+    for (const [id, entry] of Object.entries(raw as Record<string, unknown>)) {
+        const action = ACTION_ID.test(id) ? cleanAction(entry) : undefined;
+        if (action && Object.keys(actions).length < MAX_ACTIONS) {
+            actions[id] = action;
+        }
+    }
+    return Object.keys(actions).length ? actions : undefined;
 }
 
 /** Karten aus SmartVis 0.19.0: Kennung und Schlüssel ihrer Bereiche in der Anordnung ("wc.<id>") */
@@ -307,11 +388,22 @@ function newTileId(tiles: Record<string, SvTileOverride>): string {
     }
 }
 
+function newActionId(actions: Record<string, SvActionOverride>): string {
+    for (;;) {
+        const random = Math.floor(Math.random() * 36 ** 4).toString(36);
+        const id = `action:${Date.now().toString(36)}${random}`;
+        if (!actions[id]) {
+            return id;
+        }
+    }
+}
+
 /** Nächste freie Position am Ende der Favoriten (Geräte und Kacheln) */
 function nextFavoriteOrder(o: SvOverrides): number {
     const orders = [
         ...Object.values(o.devices).map(d => (d.favorite ? d.favoriteOrder : undefined)),
         ...Object.values(o.tiles || {}).map(tile => tile.favoriteOrder),
+        ...Object.values(o.actions || {}).map(action => action.favoriteOrder),
     ].filter((v): v is number => v !== undefined);
     return orders.length ? Math.max(...orders) + 1 : 0;
 }
@@ -352,6 +444,10 @@ function prune(o: SvOverrides): SvOverrides {
     if (!o.tiles) {
         delete o.tiles;
     }
+    o.actions = parseActions(o.actions);
+    if (!o.actions) {
+        delete o.actions;
+    }
     o.ui = parseUi(o.ui);
     if (!o.ui) {
         delete o.ui;
@@ -389,6 +485,11 @@ function idList(ids: unknown): string[] {
 /** Eigene Kachel mit dieser Kennung – nie geerbte Schlüssel wie __proto__ */
 function tileOf(o: SvOverrides, id: unknown): SvTileOverride | undefined {
     return o.tiles && isEntryId(id) && Object.hasOwn(o.tiles, id) ? o.tiles[id] : undefined;
+}
+
+/** Eigene Aktions-Kachel mit dieser Kennung – nie geerbte Schlüssel wie __proto__ */
+function actionOf(o: SvOverrides, id: unknown): SvActionOverride | undefined {
+    return o.actions && isEntryId(id) && Object.hasOwn(o.actions, id) ? o.actions[id] : undefined;
 }
 
 /**
@@ -465,12 +566,15 @@ export function applyEdit(current: SvOverrides, edit: SvEdit): SvOverrides {
             });
             break;
         case 'favoriteOrder':
-            // Favoriten mischen Geräte und Kacheln
+            // Favoriten mischen Geräte, Kacheln und Aktions-Kacheln
             idList(edit.ids).forEach((id, index) => {
                 const tile = tileOf(o, id);
+                const action = actionOf(o, id);
                 if (tile) {
                     tile.favoriteOrder = index;
-                } else if (!TILE_ID.test(id)) {
+                } else if (action) {
+                    action.favoriteOrder = index;
+                } else if (!TILE_ID.test(id) && !ACTION_ID.test(id)) {
                     entryOf(o.devices, id).favoriteOrder = index;
                 }
             });
@@ -478,8 +582,11 @@ export function applyEdit(current: SvOverrides, edit: SvEdit): SvOverrides {
         case 'tileOrder':
             idList(edit.ids).forEach((id, index) => {
                 const tile = tileOf(o, id);
+                const action = actionOf(o, id);
                 if (tile) {
                     tile.order = index;
+                } else if (action) {
+                    action.order = index;
                 }
             });
             break;
@@ -546,6 +653,86 @@ export function applyEdit(current: SvOverrides, edit: SvEdit): SvOverrides {
                 delete o.tiles![edit.id];
             }
             break;
+        case 'createAction': {
+            const actions = (o.actions ||= {});
+            if (Object.keys(actions).length >= MAX_ACTIONS) {
+                throw new Error(t('Too many tiles'));
+            }
+            const action = cleanAction(edit.action);
+            if (!action) {
+                throw new Error(t('Invalid action'));
+            }
+            // Ans Ende: im Raum und in den Favoriten
+            const orders = Object.values(actions)
+                .map(other => other.order)
+                .filter((v): v is number => v !== undefined);
+            action.order = orders.length ? Math.max(...orders) + 1 : 0;
+            if (action.favorite) {
+                action.favoriteOrder = nextFavoriteOrder(o);
+            }
+            actions[newActionId(actions)] = action;
+            break;
+        }
+        case 'action': {
+            const entry = actionOf(o, edit.id);
+            if (!entry) {
+                throw new Error(t('Unknown tile'));
+            }
+            const p = edit.patch;
+            if ('name' in p) {
+                entry.name = p.name === null ? undefined! : (cleanName(p.name) as string);
+            }
+            if ('icon' in p) {
+                const icon = typeof p.icon === 'string' ? p.icon.trim() : '';
+                entry.icon = icon && icon.length <= 16 && !/[\p{L}\p{N}<>&"']/u.test(icon) ? icon : undefined;
+            }
+            if ('state' in p) {
+                const state = p.state === null ? undefined : cleanStateId(p.state);
+                if (!state) {
+                    throw new Error(t('Invalid action'));
+                }
+                entry.state = state;
+            }
+            if ('value' in p) {
+                const value = p.value === null ? undefined : cleanValue(p.value);
+                if (value === undefined) {
+                    throw new Error(t('Invalid action'));
+                }
+                entry.value = value;
+            }
+            if ('ack' in p) {
+                entry.ack = p.ack ? true : undefined;
+            }
+            if ('confirm' in p) {
+                entry.confirm = p.confirm ? true : undefined;
+            }
+            if ('roomId' in p) {
+                entry.roomId = typeof p.roomId === 'string' && p.roomId ? p.roomId : undefined;
+            }
+            if ('favorite' in p || !entry.roomId) {
+                // Ohne Raum bleibt die Kachel auf der Startseite
+                const favorite = !!(p.favorite ?? entry.favorite) || !entry.roomId;
+                if (favorite && !entry.favorite) {
+                    entry.favoriteOrder = nextFavoriteOrder(o);
+                }
+                entry.favorite = favorite || undefined;
+                if (!favorite) {
+                    entry.favoriteOrder = undefined;
+                }
+            }
+            if ('hidden' in p) {
+                entry.hidden = p.hidden ? true : undefined;
+            }
+            if (!entry.name) {
+                throw new Error(t('Invalid action'));
+            }
+            break;
+        }
+        case 'deleteAction':
+            if (actionOf(o, edit.id)) {
+                delete o.actions![edit.id];
+            }
+            break;
         case 'roomOrder':
             idList(edit.ids).forEach((id, index) => {
                 entryOf(o.rooms, id).order = index;
@@ -581,6 +768,11 @@ export function applyEdit(current: SvOverrides, edit: SvEdit): SvOverrides {
             for (const tile of Object.values(o.tiles || {})) {
                 if (tile.roomId === edit.id) {
                     delete tile.roomId;
+                }
+            }
+            for (const action of Object.values(o.actions || {})) {
+                if (action.roomId === edit.id) {
+                    delete action.roomId;
                 }
             }
             break;
@@ -714,5 +906,24 @@ export function applyOverrides(model: SvModel, overrides: SvOverrides, editable:
                 (a.order ?? Number.MAX_SAFE_INTEGER) - (b.order ?? Number.MAX_SAFE_INTEGER) || a.id.localeCompare(b.id),
         );
 
-    return { ...model, rooms, devices, ...(tiles.length && { tiles }), editable, ui: overrides.ui || {} };
+    // Aktions-Kachel: Raum weg → bleibt als Favorit auf der Startseite
+    const actions: SvAction[] = Object.entries(overrides.actions || {})
+        .map(([id, action]): SvAction => {
+            const roomId = action.roomId && roomIds.has(action.roomId) ? action.roomId : undefined;
+            return { ...action, id, roomId, favorite: action.favorite || !roomId || undefined };
+        })
+        .sort(
+            (a, b) =>
+                (a.order ?? Number.MAX_SAFE_INTEGER) - (b.order ?? Number.MAX_SAFE_INTEGER) || a.id.localeCompare(b.id),
+        );
+
+    return {
+        ...model,
+        rooms,
+        devices,
+        ...(tiles.length && { tiles }),
+        ...(actions.length && { actions }),
+        editable,
+        ui: overrides.ui || {},
+    };
 }

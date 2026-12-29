@@ -10,11 +10,12 @@ import { useConnection } from '../connection';
 import { groupByType, isActive, isCoveredGroup } from '../device';
 import { switchLights } from '../lightActions';
 import { isLight, roomDevices, roomStatus } from '../rooms';
-import { useEditing, visibleDevices } from '../editing';
+import { isAction, useEditing, visibleDevices } from '../editing';
 import { scenesForRoom } from '../scenes';
 import { useAddTile } from '../detail';
 import { deviceTileSize } from '../tileSizes';
 import { WebComponentTile } from '../components/WebComponentTile';
+import { ActionTile } from '../components/ActionTile';
 import { AddTileButton } from './TileSheets';
 
 export function RoomView({ roomId, onBack }: { roomId: string; onBack: () => void }): React.JSX.Element {
@@ -52,8 +53,13 @@ export function RoomView({ roomId, onBack }: { roomId: string; onBack: () => voi
             : [];
 
     const cameras = isNone ? [] : (model.cameras || []).filter(c => c.roomId === roomId);
-    // Web-Component-Kacheln dieses Raums (ausgeblendete nur im Bearbeiten-Modus)
-    const tiles = isNone ? [] : (model.tiles || []).filter(tile => tile.roomId === roomId && (editing || !tile.hidden));
+    // Kacheln dieses Raums: Web-Components und Aktions-Buttons (ausgeblendete nur im Bearbeiten-Modus)
+    const tiles = isNone
+        ? []
+        : [
+              ...(model.tiles || []).filter(t => t.roomId === roomId && (editing || !t.hidden)),
+              ...(model.actions || []).filter(a => a.roomId === roomId && (editing || !a.hidden)),
+          ];
 
     // Bereiche: je Gerätegruppe eine Karte, Szenen direkt nach dem Licht (Anordnung gilt für alle Räume)
     const deviceSections: SectionDef[] = groups.flatMap(({ group, devices: list }): SectionDef[] => [
@@ -148,7 +154,7 @@ export function RoomView({ roomId, onBack }: { roomId: string; onBack: () => voi
             key: 'tiles',
             label: t('Tiles'),
             node:
-                tiles.length || (editing && !isNone && model.webComponents) ? (
+                tiles.length || (editing && !isNone) ? (
                     <section
                         className="group"
                         aria-labelledby="group-tiles"
@@ -166,19 +172,23 @@ export function RoomView({ roomId, onBack }: { roomId: string; onBack: () => voi
                             items={tiles}
                             getId={tile => tile.id}
                             kind="tileOrder"
-                            tileSize={tile => tile.size}
-                            render={(tile, order) => (
-                                <WebComponentTile
-                                    key={tile.id}
-                                    tile={tile}
-                                    reorder={{ ids: order, kind: 'tileOrder' }}
-                                />
-                            )}
-                            after={
-                                editing && model.webComponents ? (
-                                    <AddTileButton onClick={() => addTile({ roomId })} />
-                                ) : undefined
+                            tileSize={tile => (isAction(tile) ? '1x1' : tile.size)}
+                            render={(tile, order) =>
+                                isAction(tile) ? (
+                                    <ActionTile
+                                        key={tile.id}
+                                        action={tile}
+                                        reorder={{ ids: order, kind: 'tileOrder' }}
+                                    />
+                                ) : (
+                                    <WebComponentTile
+                                        key={tile.id}
+                                        tile={tile}
+                                        reorder={{ ids: order, kind: 'tileOrder' }}
+                                    />
+                                )
                             }
+                            after={editing ? <AddTileButton onClick={() => addTile({ roomId })} /> : undefined}
                         />
                     </section>
                 ) : null,

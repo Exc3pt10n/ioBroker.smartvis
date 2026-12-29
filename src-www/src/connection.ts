@@ -455,10 +455,11 @@ class Connection {
 
     getSnapshot = (): Snapshot => this.snapshot;
 
-    setState(id: string, val: ioBrokerValue): void {
+    /** Wert schreiben; ack: Schreibbestätigung mitschicken (z. B. Aktions-Kacheln für Skripte) */
+    setState(id: string, val: ioBrokerValue, ack?: boolean): void {
         // Optimistisch anzeigen, Bestätigung (ack) kommt per Update
-        this.update({ states: { ...this.snapshot.states, [id]: { val, ack: false, ts: Date.now() } } });
-        this.run({ t: 'set', id, val });
+        this.update({ states: { ...this.snapshot.states, [id]: { val, ack: ack === true, ts: Date.now() } } });
+        this.run({ t: 'set', id, val, ...(ack === true && { ack: true }) });
     }
 
     /** Verlauf eines aufgezeichneten States anfragen (Punkte [ts, wert]) */

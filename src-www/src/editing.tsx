@@ -1,6 +1,6 @@
 import { getLanguage } from '../../src/shared/i18n';
 import { createContext, useContext } from 'react';
-import type { SvDevice, SvModel, SvRoom, SvTile } from '../../src/shared/protocol';
+import type { SvAction, SvDevice, SvModel, SvRoom, SvTile } from '../../src/shared/protocol';
 
 export interface EditState {
     editing: boolean;
@@ -34,15 +34,21 @@ export function favorites(model: SvModel, editing: boolean): SvDevice[] {
 }
 
 /** Web-Component-Kachel statt Gerät */
-export function isTile(item: SvDevice | SvTile): item is SvTile {
+export function isTile(item: SvDevice | SvTile | SvAction): item is SvTile {
     return 'tag' in item;
 }
 
-/** Favoriten der Startseite: Geräte und Web-Component-Kacheln in gemeinsamer Reihenfolge */
-export function favoriteItems(model: SvModel, editing: boolean): (SvDevice | SvTile)[] {
+/** Aktions-Kachel statt Gerät oder Web-Component */
+export function isAction(item: SvDevice | SvTile | SvAction): item is SvAction {
+    return 'value' in item && 'state' in item;
+}
+
+/** Favoriten der Startseite: Geräte, Web-Component- und Aktions-Kacheln in gemeinsamer Reihenfolge */
+export function favoriteItems(model: SvModel, editing: boolean): (SvDevice | SvTile | SvAction)[] {
     const tiles = (model.tiles || []).filter(tile => tile.favorite && (editing || !tile.hidden));
-    const name = (item: SvDevice | SvTile): string => item.name || '';
-    return [...visibleDevices(model, editing).filter(d => d.favorite), ...tiles].sort(
+    const actions = (model.actions || []).filter(action => action.favorite && (editing || !action.hidden));
+    const name = (item: SvDevice | SvTile | SvAction): string => item.name || '';
+    return [...visibleDevices(model, editing).filter(d => d.favorite), ...tiles, ...actions].sort(
         (a, b) =>
             (a.favoriteOrder ?? Number.MAX_SAFE_INTEGER) - (b.favoriteOrder ?? Number.MAX_SAFE_INTEGER) ||
             name(a).localeCompare(name(b), getLanguage()),

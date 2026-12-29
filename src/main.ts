@@ -5,6 +5,7 @@ import { discover, type DiscoveryResult } from './lib/discovery';
 import { historyOptions, holdGaps, toPoints } from './lib/history';
 import { invertNumber, presentStates, presentValue, type InvertMap } from './lib/invert';
 import {
+    actionStateIds,
     applyClientAction,
     clientInfo,
     emptyStore,
@@ -85,7 +86,7 @@ class SmartVis extends utils.Adapter {
                 hello: (clientId, name) => this.queue(() => this.registerClient(clientId, name)),
                 client: (clientId, request) => this.queue(() => this.clientAction(clientId, request)),
                 getStates: () => presentStates(this.states, this.inverted()),
-                setState: (id, val, user) => this.writeState(id, val, user),
+                setState: (id, val, user, ack) => this.writeState(id, val, user, ack),
                 edit: (clientId, edit) => this.queue(() => this.applyAndSave(clientId, edit)),
                 history: (id, range) => this.readHistory(id, range),
                 diagnose: () => {
@@ -431,14 +432,19 @@ class SmartVis extends utils.Adapter {
     }
 
     /**
-     * Nur freigegebene States der Erkennung. Mit user (Benutzer der Verbindung zu web) prüft js-controller dessen
-     * Rechte, wie bei jedem Schreiben über web.
+     * Freigegebene States der Erkennung sowie die Datenpunkte selbst angelegter Aktions-Kacheln.
+     * Mit user (Benutzer der Verbindung zu web) prüft js-controller dessen Rechte, wie bei jedem Schreiben über web.
      */
-    private async writeState(id: string, val: ioBrokerValue, user?: string): Promise<void> {
-        if (!this.discovery?.writableIds.has(id)) {
+    private async writeState(id: string, val: ioBrokerValue, user?: string, ack?: boolean): Promise<void> {
+        if (!this.discovery?.writableIds.has(id) && !actionStateIds(this.store).has(id)) {
             throw new Error(t('State {id} is not released', { id }));
         }
-        await this.setForeignStateAsync(id, invertNumber(val, this.inverted().get(id)), false, user ? { user } : {});
+        await this.setForeignStateAsync(
+            id,
+            invertNumber(val, this.inverted().get(id)),
+            ack === true,
+            user ? { user } : {},
+        );
     }
 
     /** Neue App über den Socket von web; vor der ersten Erkennung wartet sie */

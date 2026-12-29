@@ -14,6 +14,7 @@ import { discover } from '../src/lib/discovery';
 import { applyEdit, applyOverrides } from '../src/lib/overrides';
 import { historyOptions, holdGaps } from '../src/lib/history';
 import {
+    actionStateIds,
     applyClientAction,
     clientInfo,
     emptyStore,
@@ -875,7 +876,7 @@ const hub = new SmartVisHub(
         },
         getStates: () => states,
         setState: (id, val) => {
-            if (!result.writableIds.has(id)) {
+            if (!result.writableIds.has(id) && !actionStateIds(store).has(id)) {
                 throw new Error(`State ${id} ist nicht freigegeben`);
             }
             // Gerät "bestätigt" nach kurzer Verzögerung

@@ -285,6 +285,74 @@ describe('overrides', () => {
         });
     });
 
+    it('creates, changes and deletes action buttons', () => {
+        let o = applyEdit(emptyOverrides(), {
+            kind: 'createAction',
+            action: {
+                name: ' NAS aus ',
+                state: 'alias.0.nas.shutdown',
+                value: true,
+                confirm: true,
+                ack: true,
+                icon: '🛑',
+            },
+        });
+        const [id] = Object.keys(o.actions || {});
+        expect(id).to.match(/^action:[a-z0-9]+$/);
+        // Ohne Raum ist die Kachel Favorit auf der Startseite
+        expect(o.actions?.[id]).to.include({
+            name: 'NAS aus',
+            state: 'alias.0.nas.shutdown',
+            value: true,
+            confirm: true,
+            ack: true,
+            icon: '🛑',
+            favorite: true,
+        });
+        let m = applyOverrides(model, o, true);
+        expect(m.actions).to.have.length(1);
+        expect(m.actions?.[0]).to.include({ id, name: 'NAS aus', favorite: true });
+
+        // Raum zuweisen, ausblenden, Zahlenwert setzen und wieder Text
+        o = applyEdit(o, {
+            kind: 'action',
+            id,
+            patch: { roomId: 'enum.rooms.kitchen', favorite: false, hidden: true, value: 30 },
+        });
+        m = applyOverrides(model, o, true);
+        expect(m.actions?.[0]).to.include({ roomId: 'enum.rooms.kitchen', hidden: true, value: 30 });
+        o = applyEdit(o, { kind: 'action', id, patch: { value: '30', icon: null, ack: false } });
+        expect(o.actions?.[id]).to.include({ value: '30' });
+        expect(o.actions?.[id].icon).to.equal(undefined);
+        expect(o.actions?.[id].ack).to.equal(undefined);
+
+        // Gemeinsame Favoriten-Reihenfolge mit Geräten
+        o = applyEdit(o, { kind: 'action', id, patch: { favorite: true } });
+        o = applyEdit(o, { kind: 'device', id: 'a', patch: { favorite: true } });
+        o = applyEdit(o, { kind: 'favoriteOrder', ids: [id, 'a'] });
+        expect(o.actions?.[id].favoriteOrder).to.equal(0);
+        expect(o.devices.a.favoriteOrder).to.equal(1);
+
+        // Ungültige Eingaben: ungültiger Datenpunkt, fehlender Name, unbekannte ID
+        expect(() =>
+            applyEdit(emptyOverrides(), {
+                kind: 'createAction',
+                action: { name: 'x', state: 'kein gültiger datenpunkt', value: true },
+            }),
+        ).to.throw();
+        expect(() =>
+            applyEdit(emptyOverrides(), {
+                kind: 'createAction',
+                action: { name: '  ', state: 'alias.0.x', value: true },
+            }),
+        ).to.throw();
+        expect(() => applyEdit(o, { kind: 'action', id: 'action:missing', patch: { name: 'x' } })).to.throw();
+
+        o = applyEdit(o, { kind: 'deleteAction', id });
+        expect(o.actions).to.equal(undefined);
+        expect(applyOverrides(model, o, true).actions).to.equal(undefined);
+    });
+
     it('orders favorites of devices and tiles together', () => {
         let o = applyEdit(emptyOverrides(), { kind: 'device', id: 'a', patch: { favorite: true } });
         o = applyEdit(o, { kind: 'createTile', tile: { adapter: 'flow', tag: 'flow-diagram', size: '2x1' } });

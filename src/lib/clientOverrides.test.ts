@@ -1,6 +1,7 @@
 import { expect } from 'chai';
 import {
     MAX_CLIENTS,
+    actionStateIds,
     applyClientAction,
     clientInfo,
     overridesFor,
@@ -94,6 +95,28 @@ describe('Anpassungen je Endgerät', () => {
         );
         expect(store.shared.devices['hue.0.Lampe'].hidden).to.equal(true);
         expect(() => applyClientAction(store, undefined, { action: 'saveDefault' })).to.throw();
+    });
+
+    it('gibt die Datenpunkte von Aktions-Kacheln aller Geräte zum Schreiben frei', () => {
+        let store = registerClient(emptyStoreWith(), PHONE, 'iPhone', 1000);
+        store = withOverrides(
+            store,
+            PHONE,
+            applyEdit(overridesFor(store, PHONE), {
+                kind: 'createAction',
+                action: { name: 'Boost', state: 'alias.0.heizung.boost', value: true },
+            }),
+        );
+        store = withOverrides(
+            store,
+            DESK,
+            applyEdit(overridesFor(store, DESK), {
+                kind: 'createAction',
+                action: { name: 'Licht', state: 'alias.0.flur.licht', value: true },
+            }),
+        );
+        expect([...actionStateIds(store)].sort()).to.deep.equal(['alias.0.flur.licht', 'alias.0.heizung.boost']);
+        expect(actionStateIds(emptyStoreWith()).size).to.equal(0);
     });
 
     it('meldet bekannte Geräte erneut an, ohne ihre Anpassungen zu überschreiben', () => {

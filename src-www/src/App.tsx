@@ -8,7 +8,7 @@ import { useConnection } from './connection';
 import { AddTileContext, DetailContext, type TilePlace } from './detail';
 import { EditContext } from './editing';
 import { EditDeviceSheet } from './views/EditSheets';
-import { AddTileSheet, EditTileSheet } from './views/TileSheets';
+import { AddTileSheet, EditActionSheet, EditTileSheet } from './views/TileSheets';
 import { DeviceDetail } from './views/DeviceDetail';
 import { EnergyView } from './views/EnergyView';
 import { HomeView } from './views/HomeView';
@@ -239,6 +239,12 @@ export function App(): React.JSX.Element {
                                 onClose={() => setDetailId(null)}
                             />
                         )}
+                        {detailId?.startsWith('action:') && editing && model?.editable && (
+                            <EditActionSheet
+                                actionId={detailId}
+                                onClose={() => setDetailId(null)}
+                            />
+                        )}
                         {addTile && editing && model?.editable && (
                             <AddTileSheet
                                 place={addTile}
@@ -247,6 +253,7 @@ export function App(): React.JSX.Element {
                         )}
                         {detailId &&
                             !detailId.startsWith('tile:') &&
+                            !detailId.startsWith('action:') &&
                             (editing && model?.editable ? (
                                 <EditDeviceSheet
                                     deviceId={detailId}

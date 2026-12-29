@@ -22,9 +22,10 @@ import { useAddTile, useOpenDetail } from '../detail';
 import { SortableGrid } from '../components/SortableGrid';
 import { CustomSections, type SectionDef } from '../components/CustomSections';
 import { EditBanner, EditButton, EditTip } from '../components/EditButton';
-import { favoriteItems, isTile, useEditing, visibleDevices } from '../editing';
+import { favoriteItems, isAction, isTile, useEditing, visibleDevices } from '../editing';
 import { deviceTileSize } from '../tileSizes';
 import { WebComponentTile } from '../components/WebComponentTile';
+import { ActionTile } from '../components/ActionTile';
 import { AddTileButton } from './TileSheets';
 import { WarningsCard, WeatherCard } from '../components/WeatherCard';
 import { Icon, iconForType } from '../components/Icon';
@@ -369,27 +370,26 @@ export function HomeView({ onNavigate }: { onNavigate: (path: string) => void })
         {
             key: 'energy',
             label: t('Energy flow'),
-            note: t('desktop only'),
-            node:
-                dashboard && energy ? (
-                    <section className="card home__energy">
-                        <div className="card__head">
-                            <h2 className="subtitle">⚡ {t('Energy')}</h2>
-                            <button
-                                type="button"
-                                className="linkbtn"
-                                onClick={toEnergy}
-                            >
-                                {t('Details')} ›
-                            </button>
-                        </div>
-                        <FlowStatus
-                            flow={energy}
-                            remainingMin={minutes(model.energy[0]?.battery?.remaining, states)}
-                        />
-                        <EnergyFlow flow={energy} />
-                    </section>
-                ) : null,
+            // Auch auf dem Handy: je Endgerät ein-/ausblendbar wie jeder andere Bereich
+            node: energy ? (
+                <section className="card home__energy">
+                    <div className="card__head">
+                        <h2 className="subtitle">⚡ {t('Energy')}</h2>
+                        <button
+                            type="button"
+                            className="linkbtn"
+                            onClick={toEnergy}
+                        >
+                            {t('Details')} ›
+                        </button>
+                    </div>
+                    <FlowStatus
+                        flow={energy}
+                        remainingMin={minutes(model.energy[0]?.battery?.remaining, states)}
+                    />
+                    <EnergyFlow flow={energy} />
+                </section>
+            ) : null,
         },
         ...model.pvForecast.map(p => ({
             key: `forecast-${p.id}`,
@@ -425,9 +425,17 @@ export function HomeView({ onNavigate }: { onNavigate: (path: string) => void })
                                 items={favs}
                                 getId={d => d.id}
                                 kind="favoriteOrder"
-                                tileSize={item => (isTile(item) ? item.size : deviceTileSize(item))}
+                                tileSize={item =>
+                                    isAction(item) ? '1x1' : isTile(item) ? item.size : deviceTileSize(item)
+                                }
                                 render={(item, ids) =>
-                                    isTile(item) ? (
+                                    isAction(item) ? (
+                                        <ActionTile
+                                            key={item.id}
+                                            action={item}
+                                            reorder={{ ids, kind: 'favoriteOrder' }}
+                                        />
+                                    ) : isTile(item) ? (
                                         <WebComponentTile
                                             key={item.id}
                                             tile={item}
@@ -442,11 +450,7 @@ export function HomeView({ onNavigate }: { onNavigate: (path: string) => void })
                                         />
                                     )
                                 }
-                                after={
-                                    editing && model.webComponents ? (
-                                        <AddTileButton onClick={() => addTile({})} />
-                                    ) : undefined
-                                }
+                                after={editing ? <AddTileButton onClick={() => addTile({})} /> : undefined}
                             />
                         )}
                     </section>
