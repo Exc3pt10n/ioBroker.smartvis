@@ -71,6 +71,10 @@ See [DEVELOPMENT.md](DEVELOPMENT.md).
     ### **WORK IN PROGRESS**
 -->
 
+### 0.23.1 (2026-12-29)
+
+- (Exc3pt10n) Security: dependency `node-forge` updated (npm audit)
+
 ### 0.23.0 (2026-12-29)
 
 - (Exc3pt10n) Energy status: "Solar power covers the consumption" only appears when solar really carries the consumption (tolerance 5 %, at least 10 W); otherwise grid import shows "Solar and grid supply the house" or battery discharge "Solar and battery supply the house"
