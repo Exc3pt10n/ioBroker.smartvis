@@ -181,6 +181,129 @@
             "md": 6,
             "lg": 4,
             "xl": 4
+        },
+        "_energyCounters": {
+            "type": "header",
+            "text": "Energy counters (manual)",
+            "size": 3,
+            "newLine": true
+        },
+        "_energyCountersHelp": {
+            "type": "staticText",
+            "text": "State IDs of cumulative energy counters in Wh or kWh. Fill in today and/or total where available; periods without values are left out.",
+            "xs": 12,
+            "sm": 12,
+            "md": 12,
+            "lg": 12,
+            "xl": 12
+        },
+        "energyDayPv": {
+            "type": "text",
+            "label": "PV energy today",
+            "xs": 12,
+            "sm": 12,
+            "md": 6,
+            "lg": 4,
+            "xl": 4
+        },
+        "energyDayHome": {
+            "type": "text",
+            "label": "Consumption energy today",
+            "xs": 12,
+            "sm": 12,
+            "md": 6,
+            "lg": 4,
+            "xl": 4
+        },
+        "energyDayGridImport": {
+            "type": "text",
+            "label": "Grid import energy today",
+            "xs": 12,
+            "sm": 12,
+            "md": 6,
+            "lg": 4,
+            "xl": 4
+        },
+        "energyDayGridExport": {
+            "type": "text",
+            "label": "Grid export energy today",
+            "xs": 12,
+            "sm": 12,
+            "md": 6,
+            "lg": 4,
+            "xl": 4
+        },
+        "energyDayBatteryCharge": {
+            "type": "text",
+            "label": "Battery charge energy today",
+            "xs": 12,
+            "sm": 12,
+            "md": 6,
+            "lg": 4,
+            "xl": 4
+        },
+        "energyDayBatteryDischarge": {
+            "type": "text",
+            "label": "Battery discharge energy today",
+            "xs": 12,
+            "sm": 12,
+            "md": 6,
+            "lg": 4,
+            "xl": 4
+        },
+        "energyTotalPv": {
+            "type": "text",
+            "label": "PV energy total",
+            "xs": 12,
+            "sm": 12,
+            "md": 6,
+            "lg": 4,
+            "xl": 4
+        },
+        "energyTotalHome": {
+            "type": "text",
+            "label": "Consumption energy total",
+            "xs": 12,
+            "sm": 12,
+            "md": 6,
+            "lg": 4,
+            "xl": 4
+        },
+        "energyTotalGridImport": {
+            "type": "text",
+            "label": "Grid import energy total",
+            "xs": 12,
+            "sm": 12,
+            "md": 6,
+            "lg": 4,
+            "xl": 4
+        },
+        "energyTotalGridExport": {
+            "type": "text",
+            "label": "Grid export energy total",
+            "xs": 12,
+            "sm": 12,
+            "md": 6,
+            "lg": 4,
+            "xl": 4
+        },
+        "energyTotalBatteryCharge": {
+            "type": "text",
+            "label": "Battery charge energy total",
+            "xs": 12,
+            "sm": 12,
+            "md": 6,
+            "lg": 4,
+            "xl": 4
+        },
+        "energyTotalBatteryDischarge": {
+            "type": "text",
+            "label": "Battery discharge energy total",
+            "xs": 12,
+            "sm": 12,
+            "md": 6,
+            "lg": 4,
+            "xl": 4
         }
     }
 }

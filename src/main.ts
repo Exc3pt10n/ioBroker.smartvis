@@ -176,6 +176,18 @@ class SmartVis extends utils.Adapter {
                 batteryDischarge: this.config.energyBatteryDischarge,
                 soc: this.config.energyBatterySoc,
                 home: this.config.energyHome,
+                dayPv: this.config.energyDayPv,
+                dayHome: this.config.energyDayHome,
+                dayGridImport: this.config.energyDayGridImport,
+                dayGridExport: this.config.energyDayGridExport,
+                dayBatteryCharge: this.config.energyDayBatteryCharge,
+                dayBatteryDischarge: this.config.energyDayBatteryDischarge,
+                totalPv: this.config.energyTotalPv,
+                totalHome: this.config.energyTotalHome,
+                totalGridImport: this.config.energyTotalGridImport,
+                totalGridExport: this.config.energyTotalGridExport,
+                totalBatteryCharge: this.config.energyTotalBatteryCharge,
+                totalBatteryDischarge: this.config.energyTotalBatteryDischarge,
             },
         });
 

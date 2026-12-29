@@ -198,7 +198,10 @@ export function RoomView({ roomId, onBack }: { roomId: string; onBack: () => voi
                 </button>
                 <div className="titlebar__text">
                     <h1 className="title">{roomLabel}</h1>
-                    {(zoneRooms.length > 0 || status.temperature !== undefined || status.humidity !== undefined) && (
+                    {(zoneRooms.length > 0 ||
+                        status.temperature !== undefined ||
+                        status.humidity !== undefined ||
+                        status.co2 !== undefined) && (
                         <p className="titlebar__status">
                             {zoneRooms.length > 0 && (
                                 <span>
@@ -211,6 +214,7 @@ export function RoomView({ roomId, onBack }: { roomId: string; onBack: () => voi
                                 </span>
                             )}
                             {status.humidity !== undefined && <span>💧 {Math.round(status.humidity)} %</span>}
+                            {status.co2 !== undefined && <span>CO₂ {Math.round(status.co2)} ppm</span>}
                         </p>
                     )}
                 </div>

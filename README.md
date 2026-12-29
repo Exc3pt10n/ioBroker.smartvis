@@ -71,6 +71,18 @@ See [DEVELOPMENT.md](DEVELOPMENT.md).
     ### **WORK IN PROGRESS**
 -->
 
+### 0.23.1 (2026-12-29)
+
+- (Exc3pt10n) Security: dependency `node-forge` updated (npm audit)
+
+### 0.23.0 (2026-12-29)
+
+- (Exc3pt10n) Energy status: "Solar power covers the consumption" only appears when solar really carries the consumption (tolerance 5 %, at least 10 W); otherwise grid import shows "Solar and grid supply the house" or battery discharge "Solar and battery supply the house"
+- (Exc3pt10n) Energy view: the "Energy counters" section and its expand/collapse controls are hidden when there are no counters or daily totals (e.g. a manual energy system with power only)
+- (Exc3pt10n) Room climate: CO₂ (ppm) is shown in the room header and can be chosen as a source per room like temperature and humidity (automatic from `value.co2`)
+- (Exc3pt10n) Manual energy counters in the instance settings ("Energy counters (manual)"): state IDs for today and/or total of PV, consumption, grid import/export and battery charge/discharge, in Wh or kWh; periods without values are left out and history is attached automatically
+- (Exc3pt10n) Air quality without AQI: PM2.5, PM10, PM1, TVOC and the VOC index (`value.voc_index`) are shown as air quality tiles, also with generic role `state` by name and unit; sensors like the IKEA VINDSTYRKA get PM2.5 and VOC index added to their temperature tile
+
 ### 0.22.0 (2026-12-28)
 
 - (Exc3pt10n) CO₂ sensors without AQI: standalone numbers with role `value.co2` are shown as "Air quality" tiles with their ppm value; ESPHome sensors with the generic role `state`, unit `ppm` and CO₂ in the name are recognised too

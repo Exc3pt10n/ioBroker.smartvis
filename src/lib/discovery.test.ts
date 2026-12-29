@@ -58,6 +58,15 @@ const objects: Record<string, Obj> = Object.fromEntries([
     folder('matter.0.Radar', 'device', 'Präsenzsensor Flur'),
     folder('matter.0.Radar.1', 'channel', 'Präsenzsensor Flur'),
     state('matter.0.Radar.1.ACTUAL', 'sensor.presence', 'boolean', false),
+    // IKEA VINDSTYRKA (Alias): Temperatur, Feuchte, PM2.5 und VOC-Index mit generischer Rolle state
+    folder('alias.0.vindstyrka', 'channel', 'VINDSTYRKA Büro'),
+    state('alias.0.vindstyrka.temperature', 'value.temperature', 'number', false, { unit: '°C' }),
+    state('alias.0.vindstyrka.humidity', 'value.humidity', 'number', false, { unit: '%' }),
+    state('alias.0.vindstyrka.pm25', 'state', 'number', false, { name: 'pm25', unit: 'µg/m³' }),
+    state('alias.0.vindstyrka.voc_index', 'state', 'number', false, { name: 'voc_index' }),
+    // Eigenständiger PM2.5-Sensor ohne AQI
+    folder('zigbee2mqtt.0.pm', 'device', 'Feinstaub Wohnzimmer'),
+    state('zigbee2mqtt.0.pm.pm25', 'state', 'number', false, { unit: 'µg/m³' }),
     // Ignorierter Adapter
     folder('system.host.x', 'device', 'Host'),
 ]);
@@ -105,6 +114,21 @@ describe('discovery', () => {
         const presence = byId['matter.0.Radar.1'];
         expect(presence?.type).to.equal('presence');
         expect(presence?.states.map(s => s.id)).to.include('matter.0.Radar.1.ACTUAL');
+    });
+
+    it('detects a standalone PM2.5 sensor without AQI', () => {
+        const pm = byId['zigbee2mqtt.0.pm'];
+        expect(pm?.type).to.equal('airQuality');
+        expect(pm?.states.map(s => s.id)).to.include('zigbee2mqtt.0.pm.pm25');
+    });
+
+    it('adds PM2.5 and VOC index to a temperature sensor of the same channel', () => {
+        const sensor = byId['alias.0.vindstyrka'];
+        expect(sensor?.type).to.equal('temperature');
+        const names = sensor?.states.map(s => s.name) || [];
+        expect(names).to.include('PM25');
+        expect(names).to.include('VOC_INDEX');
+        expect(sensor?.states.map(s => s.id)).to.include('alias.0.vindstyrka.voc_index');
     });
 
     it('collects state ids and a write whitelist', () => {

@@ -80,6 +80,8 @@ export function roomIcon(room: Pick<SvRoom, 'name' | 'icon' | 'kind'>): string {
 export interface RoomStatus {
     temperature?: number;
     humidity?: number;
+    /** CO₂-Konzentration in ppm */
+    co2?: number;
     /** Eingeschaltete Lampen (ohne Gruppen, deren Lampen selbst angezeigt werden) */
     lights: SvDevice[];
     open: number;
@@ -100,10 +102,11 @@ function numberOf(states: States, id: string | undefined): number | undefined {
 /** Bevorzugte Quelle für die Raumtemperatur: Thermostat, dann Sensor, dann Klimagerät */
 const TEMP_PRIORITY = ['thermostat', 'temperature', 'humidity', 'airCondition'];
 
-/** Vom Nutzer gewählte Quellen für Temperatur und Luftfeuchtigkeit eines Raums (State-IDs) */
+/** Vom Nutzer gewählte Quellen für Temperatur, Luftfeuchtigkeit und CO₂ eines Raums (State-IDs) */
 export interface ClimateSource {
     temperatureState?: string;
     humidityState?: string;
+    co2State?: string;
 }
 
 export interface ClimateOption {
@@ -117,9 +120,14 @@ export interface ClimateOption {
  * Wählbare Quellen für Raumtemperatur und Luftfeuchtigkeit: lesbare Werte der Geräte im Raum
  * (z. B. Heizkörperthermostat, Raumklimasensor). Außentemperatur von Klimageräten bleibt außen vor.
  */
-export function climateSources(devices: SvDevice[]): { temperature: ClimateOption[]; humidity: ClimateOption[] } {
+export function climateSources(devices: SvDevice[]): {
+    temperature: ClimateOption[];
+    humidity: ClimateOption[];
+    co2: ClimateOption[];
+} {
     const temperature: ClimateOption[] = [];
     const humidity: ClimateOption[] = [];
+    const co2: ClimateOption[] = [];
     const seen = new Set<string>();
     for (const d of devices) {
         for (const s of d.states) {
@@ -127,7 +135,13 @@ export function climateSources(devices: SvDevice[]): { temperature: ClimateOptio
                 continue;
             }
             const role = s.role || '';
-            const list = /temperature/.test(role) ? temperature : /humidity/.test(role) ? humidity : undefined;
+            const list = /temperature/.test(role)
+                ? temperature
+                : /humidity/.test(role)
+                  ? humidity
+                  : /^value\.co2$/.test(role)
+                    ? co2
+                    : undefined;
             if (!list) {
                 continue;
             }
@@ -135,7 +149,7 @@ export function climateSources(devices: SvDevice[]): { temperature: ClimateOptio
             list.push({ id: s.id, label: s.unit ? `${d.name} (${s.unit})` : d.name });
         }
     }
-    return { temperature, humidity };
+    return { temperature, humidity, co2 };
 }
 
 /**
@@ -159,6 +173,7 @@ export function roomStatus(
     // Gewählte Quelle hat Vorrang; ohne (aktuellen) Wert greift die automatische Auswahl unten
     status.temperature = numberOf(states, climate?.temperatureState);
     status.humidity = numberOf(states, climate?.humidityState);
+    status.co2 = numberOf(states, climate?.co2State);
 
     const sorted = [...visible].sort(
         (a, b) => (TEMP_PRIORITY.indexOf(a.type) + 1 || 99) - (TEMP_PRIORITY.indexOf(b.type) + 1 || 99),
@@ -174,6 +189,9 @@ export function roomStatus(
             }
             if (status.humidity === undefined && /humidity/.test(s.role || '')) {
                 status.humidity = numberOf(states, s.id);
+            }
+            if (status.co2 === undefined && /^value\.co2$/.test(s.role || '')) {
+                status.co2 = numberOf(states, s.id);
             }
         }
     }

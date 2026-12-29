@@ -46,6 +46,13 @@ function commonRules(id: string, common: ioBroker.StateCommon, ctx: RuleContext)
     if (key === 'available' && common.type === 'boolean' && common.role === 'state') {
         return { role: 'indicator.maintenance.unreach', invert: true };
     }
+    // Feinstaub und VOC-Index: eigene Rollen, damit die Werte als Luftqualität erkannt werden
+    if (key === 'pm25' && common.type === 'number' && common.role === 'state') {
+        return { role: 'value.pm25' };
+    }
+    if ((key === 'voc_index' || key === 'vocIndex') && common.type === 'number' && common.role === 'state') {
+        return { role: 'value.voc_index' };
+    }
     if (key === 'link_quality') {
         return 'hide';
     }

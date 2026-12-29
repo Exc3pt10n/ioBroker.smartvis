@@ -32,6 +32,8 @@ export interface SvRoom {
     temperatureState?: string;
     /** Vom Nutzer gewählte Quelle für die Luftfeuchtigkeit in der Raumübersicht (State-ID) */
     humidityState?: string;
+    /** Vom Nutzer gewählte Quelle für den CO₂-Wert in der Raumübersicht (State-ID) */
+    co2State?: string;
 }
 
 /** Wo der Verlauf eines Werts aufgezeichnet wird */
@@ -540,6 +542,8 @@ export interface SvRoomOverride {
     temperatureState?: string;
     /** State-ID der Luftfeuchtigkeit; ohne Angabe die automatische Auswahl */
     humidityState?: string;
+    /** State-ID des CO₂-Werts (ppm); ohne Angabe die automatische Auswahl (value.co2) */
+    co2State?: string;
 }
 
 /** Anzeige-Einstellungen der App (gelten für alle Geräte/Browser) */

@@ -1,4 +1,5 @@
 import { locale, t } from '../../src/shared/i18n';
+import { remainingText } from '../../src/shared/duration';
 import type { SvEnergySystem, SvStateRef, SvStateValue, SvWallbox, SvWallboxStatus } from '../../src/shared/protocol';
 
 type States = Record<string, SvStateValue | null>;
@@ -181,4 +182,83 @@ export function snapshot(system: SvEnergySystem, states: States, wallboxes: SvWa
         pvParts: system.pvParts?.map(p => ({ label: p.name, w: watts(p, states) })),
         gridName: system.gridName,
     };
+}
+
+/** Ab dieser Leistung gilt ein Fluss für die Statusmeldung als vorhanden (darunter: Messrauschen) */
+const STATUS_MIN_W = 50;
+
+/**
+ * Deckt Solar den Verbrauch? Nur wenn der Verbrauch höchstens um 5 % (mindestens 10 W) darüber liegt –
+ * sonst fehlt der Rest aus Netz oder Batterie und die Meldung würde der Autarkie widersprechen.
+ */
+function solarCovers(pv: number, consumption: number): boolean {
+    if (consumption < STATUS_MIN_W) {
+        return true;
+    }
+    return pv + Math.max(10, consumption * 0.05) >= consumption;
+}
+
+/** Kurzfassung der Lage: Überschuss, Bezug oder ausgeglichen – mit Autarkie jetzt und Batterie */
+export function flowSummary(
+    flow: FlowSnapshot,
+    remainingMin?: number,
+): { tone: 'surplus' | 'import' | 'neutral'; text: string; details: string[] } {
+    const gi = flow.gridImport ?? 0;
+    const ge = flow.gridExport ?? 0;
+    const pv = flow.pv ?? 0;
+    const charge = flow.batteryCharge ?? 0;
+    const discharge = flow.batteryDischarge ?? 0;
+    const consumption = (flow.home ?? 0) + (flow.car ?? 0);
+    let tone: 'surplus' | 'import' | 'neutral' = 'neutral';
+    let text: string;
+    if (gi >= STATUS_MIN_W) {
+        tone = 'import';
+        // Solar liefert mit, der Rest kommt aus dem Netz
+        text =
+            pv >= STATUS_MIN_W
+                ? `☀️ ${t('Solar and grid supply the house')}`
+                : `⚡ ${t('Grid import {power}', { power: formatPower(gi) })}`;
+    } else if (ge >= STATUS_MIN_W) {
+        tone = 'surplus';
+        text = `☀️ ${t('Surplus {power} is fed into the grid', { power: formatPower(ge) })}`;
+    } else if (charge >= STATUS_MIN_W && pv >= STATUS_MIN_W) {
+        tone = 'surplus';
+        text = `☀️ ${t('Surplus charges the battery')}`;
+    } else if (pv >= STATUS_MIN_W) {
+        if (solarCovers(pv, consumption)) {
+            text = `☀️ ${t('Solar power covers the consumption')}`;
+        } else if (gi >= 20) {
+            // Netzbezug unter der Meldungsschwelle, aber messbar: Solar und Netz teilen sich den Verbrauch
+            tone = 'import';
+            text = `☀️ ${t('Solar and grid supply the house')}`;
+        } else if (discharge >= 20) {
+            text = `☀️ ${t('Solar and battery supply the house')}`;
+        } else {
+            text = `☀️ ${t('Solar power covers the consumption')}`;
+        }
+    } else if (discharge >= STATUS_MIN_W) {
+        text = `🔋 ${t('Battery supplies the house')}`;
+    } else {
+        text = `⚖️ ${t('Balanced')}`;
+    }
+    const details: string[] = [];
+    if (consumption >= 20) {
+        details.push(
+            t('Self-sufficiency now {percent} %', {
+                percent: Math.round((1 - Math.min(gi, consumption) / consumption) * 100),
+            }),
+        );
+    }
+    if (charge >= 20 || discharge >= 20) {
+        const charging = charge >= discharge;
+        const remaining = remainingMin && remainingMin > 0 ? remainingText(charging, remainingMin) : undefined;
+        const time = remaining ? ` · ${remaining}` : '';
+        details.push(`🔋 ${charging ? t('charging') : t('discharging')}${time}`);
+    }
+    return { tone, text, details };
+}
+
+/** Gibt es Zählerdaten (Zeiträume oder Tageswerte)? Ohne sie entfällt der Bereich „Energy counters“ ganz */
+export function hasEnergyTotals(system: SvEnergySystem): boolean {
+    return (system.periods?.length ?? 0) > 0 || !!system.today;
 }

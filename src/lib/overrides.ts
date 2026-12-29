@@ -454,6 +454,9 @@ export function applyEdit(current: SvOverrides, edit: SvEdit): SvOverrides {
             if ('humidityState' in p) {
                 entry.humidityState = cleanStateId(p.humidityState);
             }
+            if ('co2State' in p) {
+                entry.co2State = cleanStateId(p.co2State);
+            }
             break;
         }
         case 'deviceOrder':
@@ -660,6 +663,7 @@ export function applyOverrides(model: SvModel, overrides: SvOverrides, editable:
                   icon: o.icon || undefined,
                   temperatureState: o.temperatureState || undefined,
                   humidityState: o.humidityState || undefined,
+                  co2State: o.co2State || undefined,
               }
             : r;
     });

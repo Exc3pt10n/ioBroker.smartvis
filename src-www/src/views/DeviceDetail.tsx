@@ -91,6 +91,12 @@ const STATE_LABELS: Record<string, string> = {
     TRANSITION_TIME: t('Transition time'),
     EFFECT: t('Effect'),
     ON_TIME: t('On time'),
+    CO2: t('CO₂'),
+    PM1: t('PM1'),
+    PM25: t('PM2.5'),
+    PM10: t('PM10'),
+    TVOC: t('TVOC'),
+    VOC_INDEX: t('VOC index'),
 };
 
 /** Bezeichnung eines States; allgemeine Namen (Istwert, Zweiter Wert) anhand der Rolle präzisieren */
