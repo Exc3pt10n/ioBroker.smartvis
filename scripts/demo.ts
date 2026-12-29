@@ -181,6 +181,16 @@ objects['hm-rpc.0.0000000000TH01.1'].native = { TYPE: 'CLIMATE_TRANSCEIVER', PAR
 state('hm-rpc.0.0000000000TH01.1.ACTUAL_TEMPERATURE', 'value.temperature', 'number', false, 7.9, { unit: '°C' });
 state('hm-rpc.0.0000000000TH01.1.HUMIDITY', 'value.humidity', 'number', false, 88, { unit: '%' });
 
+// IKEA VINDSTYRKA über Zigbee2MQTT: Temperatur, Feuchte, PM2.5 und VOC-Index (Rolle state, wird normalisiert)
+folder('zigbee2mqtt.0.vindstyrka', 'device', 'VINDSTYRKA Wohnzimmer');
+state('zigbee2mqtt.0.vindstyrka.temperature', 'value.temperature', 'number', false, 21.4, { unit: '°C' });
+state('zigbee2mqtt.0.vindstyrka.humidity', 'value.humidity', 'number', false, 46, { unit: '%' });
+state('zigbee2mqtt.0.vindstyrka.pm25', 'state', 'number', false, 4, { unit: 'µg/m³' });
+state('zigbee2mqtt.0.vindstyrka.voc_index', 'state', 'number', false, 112);
+// CO₂-Sensor (MH-Z19 an ESPHome): generische Rolle state, Einheit ppm
+folder('esphome.0.mhz19', 'device', 'CO2-Sensor Wohnzimmer');
+state('esphome.0.mhz19.co2', 'state', 'number', false, 812, { name: 'CO2', unit: 'ppm' });
+
 // CCU-Raum, wie ihn hm-rega als Aufzählung anlegt
 objects['enum.rooms.Buero'] = {
     _id: 'enum.rooms.Buero',
