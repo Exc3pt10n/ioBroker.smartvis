@@ -530,6 +530,39 @@ export interface SvTile extends SvTileOverride {
     id: string;
 }
 
+/**
+ * Aktions-Kachel: schreibt beim Antippen einen festen Wert in einen frei gewählten Datenpunkt
+ * (z. B. Taster, Skript-Trigger, Wake-on-LAN). Unabhängig vom aktuellen Wert beliebig oft auslösbar.
+ */
+export interface SvActionOverride {
+    /** Beschriftung, z. B. "Heizung Boost" */
+    name: string;
+    /** Symbol (Emoji); ohne Angabe ⚡ */
+    icon?: string;
+    /** Datenpunkt, der geschrieben wird */
+    state: string;
+    /** fester Wert (boolean, Zahl oder Text) */
+    value: string | number | boolean;
+    /** Schreibbestätigung mitschicken (ack: true) – für Skripte, die sie verlangen */
+    ack?: boolean;
+    /** Vor dem Ausführen nachfragen (z. B. NAS herunterfahren) */
+    confirm?: boolean;
+    /** Raum; ohne Angabe nur auf der Startseite (dann immer Favorit) */
+    roomId?: string;
+    favorite?: boolean;
+    hidden?: boolean;
+    /** Position im Raum */
+    order?: number;
+    /** Position in den Favoriten (gemeinsam mit Geräten und Kacheln) */
+    favoriteOrder?: number;
+}
+
+/** Aktions-Kachel im Model */
+export interface SvAction extends SvActionOverride {
+    /** Stabile ID, beginnt mit "action:" */
+    id: string;
+}
+
 export interface SvRoomOverride {
     name?: string;
     /** Eigenes Symbol (Emoji) statt des automatisch gewählten */
@@ -572,6 +605,8 @@ export interface SvOverrides {
     rooms: Record<string, SvRoomOverride>;
     /** Web-Component-Kacheln nach ID */
     tiles?: Record<string, SvTileOverride>;
+    /** Aktions-Kacheln nach ID */
+    actions?: Record<string, SvActionOverride>;
     ui?: SvUiSettings;
 }
 
@@ -633,6 +668,24 @@ export type SvEdit =
           };
       }
     | { kind: 'deleteTile'; id: string }
+    /** Aktions-Kachel anlegen (die ID vergibt der Adapter) */
+    | {
+          kind: 'createAction';
+          action: Pick<
+              SvActionOverride,
+              'name' | 'icon' | 'state' | 'value' | 'ack' | 'confirm' | 'roomId' | 'favorite'
+          >;
+      }
+    /** Aktions-Kachel ändern; null löscht ein Feld (roomId: null = nur Startseite) */
+    | {
+          kind: 'action';
+          id: string;
+          patch: {
+              [K in 'name' | 'icon' | 'state' | 'value' | 'ack' | 'confirm' | 'roomId' | 'favorite' | 'hidden']?:
+                  SvActionOverride[K] | null;
+          };
+      }
+    | { kind: 'deleteAction'; id: string }
     /** Reihenfolge der Kacheln im Bereich "Kacheln" eines Raums */
     | { kind: 'tileOrder'; ids: string[] }
     | { kind: 'roomOrder'; ids: string[] }
@@ -769,6 +822,8 @@ export interface SvModel {
     cameras?: SvCamera[];
     /** Web-Component-Kacheln (ausgeblendete nur mit hidden markiert) */
     tiles?: SvTile[];
+    /** Aktions-Kacheln (feste Schreibbefehle, ausgeblendete nur mit hidden markiert) */
+    actions?: SvAction[];
     securityStations?: SvSecurityStation[];
     /** Zustand von ioBroker (Hosts, Instanzen) */
     system?: SvSystemStatus;
@@ -877,7 +932,8 @@ export type ServerMessage =
 
 /** Anfragen App → Adapter; jede bekommt eine SvReply */
 export type SvRequest =
-    | { t: 'set'; id: string; val: ioBrokerValue }
+    /** ack: Schreibbestätigung mitschicken (Standard false; Aktions-Kacheln können sie setzen) */
+    | { t: 'set'; id: string; val: ioBrokerValue; ack?: boolean }
     /** token: aus dem Willkommen der Sitzung; die Änderung gilt deren Endgerät */
     | { t: 'edit'; token?: string; edit: SvEdit }
     /** Verwaltung der Endgeräte-Anpassungen */

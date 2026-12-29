@@ -173,6 +173,20 @@ export function applyClientAction(
     }
 }
 
+/**
+ * State-IDs, die Aktions-Kacheln schreiben dürfen (gemeinsame Ausgangsbasis und alle Endgeräte).
+ * Die Auswahl geschieht ausdrücklich durch den Nutzer im Bearbeiten-Modus.
+ */
+export function actionStateIds(store: SvOverrideStore): Set<string> {
+    const ids = new Set<string>();
+    for (const o of [store.shared, ...Object.values(store.clients).map(c => c.overrides)]) {
+        for (const action of Object.values(o.actions || {})) {
+            ids.add(action.state);
+        }
+    }
+    return ids;
+}
+
 /** Infos für die App: eigenes Gerät und alle Geräte (zuletzt gesehen zuerst) */
 export function clientInfo(store: SvOverrideStore, clientId: string | undefined): SvClientInfo {
     const own = clientOf(store, clientId);

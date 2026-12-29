@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "smartvis",
-        "version": "0.23.1",
+        "version": "0.24.0",
         "news": {
+            "0.24.0": {
+                "en": "Energy flow card also on the mobile home page (can be hidden per device); action buttons: fixed write commands to any data point as tiles in rooms and favourites, with optional confirmation and ack",
+                "de": "Energiefluss-Karte auch auf der Handy-Startseite (je Endgerät ausblendbar); Aktions-Buttons: feste Schreibbefehle auf beliebige Datenpunkte als Kacheln in Räumen und Favoriten, mit optionaler Rückfrage und ack",
+                "ru": "Карточка энергопотока теперь и на главной странице смартфона (скрывается для каждого устройства); кнопки действий: фиксированные команды записи в любой пункт данных как плитки в комнатах и избранном, с необязательным подтверждением и ack",
+                "pt": "Cartão do fluxo de energia também na página inicial do telemóvel (ocultável por dispositivo); botões de ação: comandos de escrita fixos em qualquer ponto de dados como mosaicos em divisões e favoritos, com confirmação e ack opcionais",
+                "nl": "Energiefluss-kaart nu ook op de mobiele startpagina (per apparaat te verbergen); actieknoppen: vaste schrijfopdrachten naar elk datapunt als tegels in ruimtes en favorieten, met optionele bevestiging en ack",
+                "fr": "Carte du flux d'énergie aussi sur la page d'accueil mobile (masquable par appareil) ; boutons d'action : commandes d'écriture fixes vers tout point de données comme tuiles dans les pièces et favoris, avec confirmation et ack optionnels",
+                "it": "Scheda del flusso energetico anche nella pagina iniziale del cellulare (nascondibile per dispositivo); pulsanti di azione: comandi di scrittura fissi verso qualsiasi punto dati come riquadri in stanze e preferiti, con conferma e ack opzionali",
+                "es": "Tarjeta del flujo de energía también en la página de inicio del móvil (ocultable por dispositivo); botones de acción: comandos de escritura fijos a cualquier punto de datos como mosaicos en habitaciones y favoritos, con confirmación y ack opcionales",
+                "pl": "Karta przepływu energii także na stronie głównej telefonu (ukrywana dla każdego urządzenia); przyciski akcji: stałe polecenia zapisu do dowolnego punktu danych jako kafelki w pokojach i ulubionych, z opcjonalnym potwierdzeniem i ack",
+                "uk": "Картка потоку енергії тепер і на головній сторінці смартфона (ховається для кожного пристрою); кнопки дій: фіксовані команди запису в будь-яку точку даних як плитки в кімнатах і вибраному, з необов'язковим підтвердженням і ack",
+                "zh-cn": "手机主页也显示能量流卡片（可按设备隐藏）；操作按钮：向任意数据点写入固定值的磁贴，可放在房间和收藏中，可选确认和 ack"
+            },
             "0.23.1": {
                 "en": "Security: dependency node-forge updated (npm audit)",
                 "de": "Sicherheit: Abhängigkeit node-forge aktualisiert (npm audit)",
@@ -80,19 +93,6 @@
                 "pl": "Kamery na baterie eufy-next pokazują też sygnał Wi-Fi (camera.wifiRssi); dostosowania przechodzą na urządzenia, których identyfikatory stają się ASCII (philips-hue 0.2.0)",
                 "uk": "Камери eufy-next з акумулятором показують і сигнал Wi-Fi (camera.wifiRssi); налаштування переходять на пристрої, ідентифікатори яких стають ASCII (philips-hue 0.2.0)",
                 "zh-cn": "eufy-next 电池摄像头也显示 Wi-Fi 信号（camera.wifiRssi）；设备 ID 改为 ASCII 时自定义设置随之迁移（philips-hue 0.2.0）"
-            },
-            "0.20.1": {
-                "en": "eufy-next 0.7: camera light switchable again (light.spotlightEnabled); battery cameras show their signal strength",
-                "de": "eufy-next 0.7: Kameralicht wieder schaltbar (light.spotlightEnabled); Akku-Kameras zeigen ihre Signalstärke",
-                "ru": "eufy-next 0.7: свет камеры снова переключается (light.spotlightEnabled); камеры с аккумулятором показывают уровень сигнала",
-                "pt": "eufy-next 0.7: a luz da câmara volta a poder ser ligada (light.spotlightEnabled); câmaras a bateria mostram a intensidade do sinal",
-                "nl": "eufy-next 0.7: cameralicht weer schakelbaar (light.spotlightEnabled); camera's op accu tonen hun signaalsterkte",
-                "fr": "eufy-next 0.7 : la lumière de la caméra est de nouveau commutable (light.spotlightEnabled) ; les caméras sur batterie affichent la force du signal",
-                "it": "eufy-next 0.7: la luce della telecamera è di nuovo commutabile (light.spotlightEnabled); le telecamere a batteria mostrano la potenza del segnale",
-                "es": "eufy-next 0.7: la luz de la cámara vuelve a poder encenderse (light.spotlightEnabled); las cámaras con batería muestran la intensidad de la señal",
-                "pl": "eufy-next 0.7: światło kamery znów można przełączać (light.spotlightEnabled); kamery na baterie pokazują siłę sygnału",
-                "uk": "eufy-next 0.7: світло камери знову можна перемикати (light.spotlightEnabled); камери з акумулятором показують рівень сигналу",
-                "zh-cn": "eufy-next 0.7：摄像头灯光可再次切换（light.spotlightEnabled）；电池摄像头显示信号强度"
             }
         },
         "titleLang": {

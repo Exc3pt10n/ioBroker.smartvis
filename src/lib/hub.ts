@@ -23,7 +23,7 @@ export interface HubHandlers {
     getModel(clientId?: string): SvModel;
     getStates(): Record<string, SvStateValue | null>;
     /** Wert schreiben; user: ioBroker-Benutzer der Verbindung, dessen Rechte js-controller prüft */
-    setState(id: string, val: ioBrokerValue, user?: string): Promise<void>;
+    setState(id: string, val: ioBrokerValue, user?: string, ack?: boolean): Promise<void>;
     /** Endgerät anmelden (legt es bei Bedarf an) */
     hello?(clientId: string, name?: string): Promise<void>;
     /** Änderung aus dem Bearbeiten-Modus speichern (wirft bei Fehlern) */
@@ -145,7 +145,7 @@ export class SmartVisHub {
         try {
             switch (req?.t) {
                 case 'set':
-                    await this.handlers.setState(String(req.id), req.val, user);
+                    await this.handlers.setState(String(req.id), req.val, user, req.ack === true);
                     return {};
                 case 'edit':
                     if (!this.handlers.edit) {

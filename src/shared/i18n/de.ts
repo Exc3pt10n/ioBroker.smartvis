@@ -392,6 +392,24 @@ export const DE: Record<string, string> = {
     'Manual energy system': 'Manuelles Energiesystem',
     'Solar and grid supply the house': 'Solar und Netz versorgen das Haus',
     'Solar and battery supply the house': 'Solar und Batterie versorgen das Haus',
+    'Action button': 'Aktions-Button',
+    'Data point': 'Datenpunkt',
+    'The ID of the state that is written, e.g. a button state or a script trigger':
+        'Die ID des Datenpunkts, der geschrieben wird, z. B. ein Taster-Datenpunkt oder ein Skript-Auslöser',
+    'true or false for buttons, otherwise a number or text':
+        'true oder false für Taster, sonst eine Zahl oder ein Text',
+    'Ask before running': 'Vor dem Ausführen nachfragen',
+    'Confirmation before the value is written (e.g. for shutdown)':
+        'Rückfrage, bevor der Wert geschrieben wird (z. B. zum Herunterfahren)',
+    'Send acknowledgement (ack)': 'Schreibbestätigung (ack) mitschicken',
+    'Only needed for scripts or adapters that require ack: true':
+        'Nur nötig für Skripte oder Adapter, die ack: true verlangen',
+    'Run “{name}”?': '„{name}“ ausführen?',
+    'Web components are disabled in the instance settings.':
+        'Web-Components sind in den Instanz-Einstellungen ausgeschaltet.',
+    'Writes a fixed value to a data point – e.g. a script or a button state':
+        'Schreibt einen festen Wert in einen Datenpunkt – z. B. ein Skript oder einen Taster',
+    'Invalid action': 'Ungültige Aktion',
     light: 'leicht',
     'Light brightness': 'Helligkeit Licht',
     'Light mode': 'Lichtart',
