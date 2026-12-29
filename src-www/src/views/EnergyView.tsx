@@ -10,7 +10,7 @@ import { WallboxCard } from '../components/WallboxCard';
 import { CustomSections, type SectionDef } from '../components/CustomSections';
 import { EditBanner, EditButton } from '../components/EditButton';
 import { useConnection } from '../connection';
-import { kwh, minutes, snapshot } from '../energy';
+import { hasEnergyTotals, kwh, minutes, snapshot } from '../energy';
 
 /** Auf dem Handy aufgeklappte Bereiche (für die Sitzung gemerkt) */
 const openedOnPhone = new Set<string>();
@@ -148,23 +148,28 @@ export function EnergyView(): React.JSX.Element {
                         </section>
                     ),
                 },
-                {
-                    key: `totals-${system.id}`,
-                    label: `${t('Energy counters')}${suffix}`,
-                    weight: 4,
-                    node: (
-                        <PhoneCollapse
-                            id={`totals-${system.id}`}
-                            phone={phone}
-                            title={`📊 ${t('Energy counters')}${suffix}`}
-                        >
-                            <EnergyTotals
-                                system={system}
-                                states={states}
-                            />
-                        </PhoneCollapse>
-                    ),
-                },
+                // Ohne Zählerdaten (z. B. manuelles System nur mit Leistungen) entfällt der Bereich ganz
+                ...(hasEnergyTotals(system)
+                    ? [
+                          {
+                              key: `totals-${system.id}`,
+                              label: `${t('Energy counters')}${suffix}`,
+                              weight: 4,
+                              node: (
+                                  <PhoneCollapse
+                                      id={`totals-${system.id}`}
+                                      phone={phone}
+                                      title={`📊 ${t('Energy counters')}${suffix}`}
+                                  >
+                                      <EnergyTotals
+                                          system={system}
+                                          states={states}
+                                      />
+                                  </PhoneCollapse>
+                              ),
+                          },
+                      ]
+                    : []),
             ];
         }),
         ...model.wallboxes.map(wb => ({

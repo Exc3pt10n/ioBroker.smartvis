@@ -221,9 +221,11 @@ export function EditRoomSheet({ room, onClose }: { room: SvRoom; onClose: () => 
         name: t('Room from device names'),
         custom: t('Room created by you'),
     }[current.source];
-    // Wählbare Quellen für Raumtemperatur und Luftfeuchtigkeit (nur Geräte dieses Raums)
+    // Wählbare Quellen für Raumtemperatur, Luftfeuchtigkeit und CO₂ (nur Geräte dieses Raums)
     const sources =
-        zone || !model ? { temperature: [], humidity: [] } : climateSources(roomDevices(current, model.devices));
+        zone || !model
+            ? { temperature: [], humidity: [], co2: [] }
+            : climateSources(roomDevices(current, model.devices));
 
     return (
         <Sheet
@@ -276,15 +278,25 @@ export function EditRoomSheet({ room, onClose }: { room: SvRoom; onClose: () => 
                     ))}
                 </div>
             </div>
-            {(sources.temperature.length > 0 || sources.humidity.length > 0) && (
+            {(sources.temperature.length > 0 || sources.humidity.length > 0 || sources.co2.length > 0) && (
                 <div className="detail__controls">
-                    {(['temperature', 'humidity'] as const).map(kind => {
+                    {(['temperature', 'humidity', 'co2'] as const).map(kind => {
                         const options = sources[kind];
                         if (!options.length) {
                             return null;
                         }
                         const chosen =
-                            (kind === 'temperature' ? current.temperatureState : current.humidityState) || '';
+                            (kind === 'temperature'
+                                ? current.temperatureState
+                                : kind === 'humidity'
+                                  ? current.humidityState
+                                  : current.co2State) || '';
+                        const label =
+                            kind === 'temperature'
+                                ? t('Temperature source')
+                                : kind === 'humidity'
+                                  ? t('Humidity source')
+                                  : t('CO₂ source');
                         return (
                             <div
                                 key={kind}
@@ -294,7 +306,7 @@ export function EditRoomSheet({ room, onClose }: { room: SvRoom; onClose: () => 
                                     className="setting__text"
                                     htmlFor={`room-${kind}`}
                                 >
-                                    {kind === 'temperature' ? t('Temperature source') : t('Humidity source')}
+                                    {label}
                                 </label>
                                 <select
                                     id={`room-${kind}`}
@@ -308,7 +320,9 @@ export function EditRoomSheet({ room, onClose }: { room: SvRoom; onClose: () => 
                                             patch:
                                                 kind === 'temperature'
                                                     ? { temperatureState: value }
-                                                    : { humidityState: value },
+                                                    : kind === 'humidity'
+                                                      ? { humidityState: value }
+                                                      : { co2State: value },
                                         });
                                     }}
                                 >

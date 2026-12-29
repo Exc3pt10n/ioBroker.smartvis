@@ -59,13 +59,18 @@ describe('overrides', () => {
         let o = applyEdit(emptyOverrides(), {
             kind: 'room',
             id: 'enum.rooms.kitchen',
-            patch: { temperatureState: ' sensor.raum.temp ', humidityState: 'sensor.raum.hum' },
+            patch: {
+                temperatureState: ' sensor.raum.temp ',
+                humidityState: 'sensor.raum.hum',
+                co2State: 'sensor.raum.co2',
+            },
         });
         expect(o.rooms['enum.rooms.kitchen'].temperatureState).to.equal('sensor.raum.temp');
         const m = applyOverrides(model, o, true);
         const kitchen = m.rooms.find(r => r.id === 'enum.rooms.kitchen')!;
         expect(kitchen.temperatureState).to.equal('sensor.raum.temp');
         expect(kitchen.humidityState).to.equal('sensor.raum.hum');
+        expect(kitchen.co2State).to.equal('sensor.raum.co2');
         o = applyEdit(o, {
             kind: 'room',
             id: 'enum.rooms.kitchen',
@@ -73,6 +78,7 @@ describe('overrides', () => {
         });
         expect(o.rooms['enum.rooms.kitchen'].temperatureState).to.equal(undefined);
         o = applyEdit(o, { kind: 'room', id: 'enum.rooms.kitchen', patch: { humidityState: null } });
+        o = applyEdit(o, { kind: 'room', id: 'enum.rooms.kitchen', patch: { co2State: null } });
         expect(o.rooms['enum.rooms.kitchen']).to.equal(undefined);
     });
 

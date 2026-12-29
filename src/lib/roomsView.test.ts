@@ -28,10 +28,14 @@ const sensor = device('zigbee.0.KLIMASENSOR', 'Raumklimasensor', 'humidity', [
     ref('zigbee.0.KLIMASENSOR.temperature', 'TEMPERATURE', 'value.temperature', { unit: '°C' }),
     ref('zigbee.0.KLIMASENSOR.humidity', 'HUMIDITY', 'value.humidity', { unit: '%' }),
 ]);
+const co2Sensor = device('zigbee.0.CO2', 'CO2 Schlafzimmer', 'airQuality', [
+    ref('zigbee.0.CO2.co2', 'CO2', 'value.co2', { unit: 'ppm' }),
+]);
 const states: Record<string, SvStateValue | null> = {
     'hm.0.THERMO.1.ACTUAL_TEMPERATURE': { val: 16.6, ack: true, ts: 1 },
     'zigbee.0.KLIMASENSOR.temperature': { val: 17.8, ack: true, ts: 2 },
     'zigbee.0.KLIMASENSOR.humidity': { val: 64.75, ack: true, ts: 3 },
+    'zigbee.0.CO2.co2': { val: 812, ack: true, ts: 4 },
 };
 
 describe('Raumübersicht: Klimawerte', () => {
@@ -72,6 +76,27 @@ describe('Raumübersicht: Klimawerte', () => {
         states['zigbee.0.KLIMASENSOR.temperature'] = { val: 17.8, ack: true, ts: 2 };
     });
 
+    it('zeigt CO₂ (ppm) automatisch aus value.co2 und nutzt die gewählte Quelle', () => {
+        const auto = roomStatus([thermostat, sensor, co2Sensor], states);
+        expect(auto.co2).to.equal(812);
+        // Raum ohne CO₂-Sensor bleibt ohne Wert
+        expect(roomStatus([thermostat, sensor], states).co2).to.equal(undefined);
+
+        // Gewählte Quelle hat Vorrang; liefert sie keinen Wert, greift die Automatik
+        const statesWithSecond: Record<string, SvStateValue | null> = {
+            ...states,
+            'zigbee.0.CO2.second': { val: 640, ack: true, ts: 5 },
+        };
+        const chosen = roomStatus([thermostat, sensor, co2Sensor], statesWithSecond, undefined, {
+            co2State: 'zigbee.0.CO2.second',
+        });
+        expect(chosen.co2).to.equal(640);
+        const fallback = roomStatus([thermostat, sensor, co2Sensor], states, undefined, {
+            co2State: 'fehlt.0.co2',
+        });
+        expect(fallback.co2).to.equal(812);
+    });
+
     it('bietet die lesbaren Werte der Raumgeräte als Quellen an', () => {
         const sources = climateSources([thermostat, sensor]);
         expect(sources.temperature.map(o => o.id)).to.deep.equal([
@@ -80,5 +105,8 @@ describe('Raumübersicht: Klimawerte', () => {
         ]);
         expect(sources.temperature[1].label).to.equal('Raumklimasensor (°C)');
         expect(sources.humidity.map(o => o.id)).to.deep.equal(['zigbee.0.KLIMASENSOR.humidity']);
+        // CO₂-Quellen nur aus value.co2, mit Einheit in der Beschriftung
+        const co2 = climateSources([thermostat, sensor, co2Sensor]).co2;
+        expect(co2).to.deep.equal([{ id: 'zigbee.0.CO2.co2', label: 'CO2 Schlafzimmer (ppm)' }]);
     });
 });

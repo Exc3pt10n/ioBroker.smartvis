@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "smartvis",
-        "version": "0.22.0",
+        "version": "0.23.0",
         "news": {
+            "0.23.0": {
+                "en": "Energy status no longer says solar covers the consumption while grid import is measurably active (now \"solar and grid supply the house\"); empty energy counter section is hidden; CO₂ (ppm) in the room header with selectable source; manual energy counters (today/total) in the instance settings; PM2.5, PM10, TVOC and VOC index (e.g. IKEA VINDSTYRKA)",
+                "de": "Energie-Status meldet nicht mehr „Solar deckt den Verbrauch“ bei messbarem Netzbezug (jetzt „Solar und Netz versorgen das Haus“); leere Energiezähler-Sektion ausgeblendet; CO₂ (ppm) in der Raumüberschrift mit wählbarer Quelle; manuelle Energiezähler (heute/gesamt) in den Instanz-Einstellungen; PM2.5, PM10, TVOC und VOC-Index (z. B. IKEA VINDSTYRKA)",
+                "ru": "Энергетический статус больше не сообщает, что солнце покрывает потребление при заметном потреблении из сети (теперь «солнце и сеть снабжают дом»); пустая секция счётчиков энергии скрыта; CO₂ (ppm) в заголовке комнаты с выбором источника; ручные счётчики энергии (сегодня/всего) в настройках экземпляра; PM2.5, PM10, TVOC и VOC-индекс (напр. IKEA VINDSTYRKA)",
+                "pt": "O estado de energia já não diz que o solar cobre o consumo com importação da rede mensurável (agora «solar e rede alimentam a casa»); secção vazia de contadores de energia oculta; CO₂ (ppm) no cabeçalho da divisão com fonte selecionável; contadores de energia manuais (hoje/total) nas configurações da instância; PM2.5, PM10, TVOC e índice VOC (p. ex. IKEA VINDSTYRKA)",
+                "nl": "Energiestatus zegt niet meer dat zon de dekking is terwijl netimport meetbaar is (nu \"zon en net voeden het huis\"); lege energiemeter-sectie verborgen; CO₂ (ppm) in de kop van de ruimte met kiesbare bron; handmatige energiemeters (vandaag/totaal) in de instantie-instellingen; PM2.5, PM10, TVOC en VOC-index (bijv. IKEA VINDSTYRKA)",
+                "fr": "L'état énergie n'indique plus que le solaire couvre la consommation alors que l'import réseau est mesurable (désormais « soleil et réseau alimentent la maison ») ; section compteurs d'énergie vide masquée ; CO₂ (ppm) dans l'en-tête de la pièce avec source au choix ; compteurs d'énergie manuels (aujourd'hui/total) dans les paramètres de l'instance ; PM2.5, PM10, TVOC et indice VOC (p. ex. IKEA VINDSTYRKA)",
+                "it": "Lo stato energia non dice più che il solare copre il consumo con prelievo dalla rete misurabile (ora \"solare e rete alimentano la casa\"); sezione contatori di energia vuota nascosta; CO₂ (ppm) nell'intestazione della stanza con fonte selezionabile; contatori di energia manuali (oggi/totale) nelle impostazioni dell'istanza; PM2.5, PM10, TVOC e indice VOC (ad es. IKEA VINDSTYRKA)",
+                "es": "El estado de energía ya no dice que el solar cubre el consumo con importación de la red medible (ahora \"solar y red alimentan la casa\"); sección vacía de contadores de energía oculta; CO₂ (ppm) en la cabecera de la habitación con fuente seleccionable; contadores de energía manuales (hoy/total) en los ajustes de la instancia; PM2.5, PM10, TVOC e índice VOC (p. ej. IKEA VINDSTYRKA)",
+                "pl": "Status energii nie mówi już, że słońce pokrywa zużycie przy mierzalnym poborze z sieci (teraz „słońce i sieć zasilają dom”); pusta sekcja liczników energii ukryta; CO₂ (ppm) w nagłówku pomieszczenia z wyborem źródła; ręczne liczniki energii (dzisiaj/suma) w ustawieniach instancji; PM2.5, PM10, TVOC i indeks VOC (np. IKEA VINDSTYRKA)",
+                "uk": "Енергетичний статус більше не повідомляє, що сонце покриває споживання при помітному споживанні з мережі (тепер «сонце і мережа живлять дім»); порожню секцію лічильників енергії приховано; CO₂ (ppm) у заголовку кімнати з вибором джерела; ручні лічильники енергії (сьогодні/всього) у налаштуваннях екземпляра; PM2.5, PM10, TVOC і VOC-індекс (напр. IKEA VINDSTYRKA)",
+                "zh-cn": "电网输入可测量时能源状态不再显示“太阳能覆盖用电”（现为“太阳能和电网共同供电”）；隐藏空的电能表区域；房间标题显示 CO₂（ppm）并可选来源；实例设置中可填写手动电能表（今日/总计）；支持 PM2.5、PM10、TVOC 和 VOC 指数（例如 IKEA VINDSTYRKA）"
+            },
             "0.22.0": {
                 "en": "CO₂ sensors without AQI are shown as air quality tiles; manual energy sources can be entered in the instance settings; temperature and humidity source selectable per room; customizations can be saved as default for new devices; Zigbee devices show \"not reachable\"",
                 "de": "CO₂-Sensoren ohne AQI erscheinen als Luftqualität-Kachel; manuelle Energiequellen in den Instanz-Einstellungen; Quelle für Temperatur und Luftfeuchtigkeit je Raum wählbar; Anpassungen als Standard für neue Geräte speicherbar; Zigbee-Geräte melden „nicht erreichbar“",
@@ -80,19 +93,6 @@
                 "pl": "Breaking: SmartVis działa teraz w adapterze web (http://<ioBroker>:<port web>/smartvis/) zamiast własnego serwera WWW na porcie 8099 i korzysta z logowania web; od web 9.1.13 i js-controller 7.2.5 przełącza z uprawnieniami zalogowanego użytkownika. Urządzenia rejestrują się ponownie – wcześniejsze dostosowania można przejąć w Więcej → Dostosowania; dostosowania innych urządzeń zmieniają tylko administratorzy. Karty z innych adapterów otrzymują socket web, a wraz z nim uprawnienia zalogowanego użytkownika. Ustawienia instancji: ignorowane adaptery wprowadza się jako chipy zamiast tekstu rozdzielonego przecinkami. Siatka kafelków z rozmiarami: szerokie kafelki dla ściemniaczy, rolet, termostatów i odtwarzaczy, obsługiwane na kafelku; komponenty web innych adapterów jako kafelki w pokojach i na stronie głównej (karty z 0.19.0 stają się ulubionymi kafelkami); tile.html dla aplikacji natywnych. Dodaj kafelek: komponenty są pogrupowane według adaptera i z wyszukiwaniem, jak w devices. Strona energii dla urządzeń Victron GX (adapter victron-cerbo) w instalacjach DC, np. na łodziach i w kamperach: PV, zasilanie z lądu, akumulator i zużycie. Strona bezpieczeństwa dla kamer Frigate (aktualny obraz na kafelku i obraz na żywo w widoku kamery przez rozszerzenie web frigate 3.4.0, w przeciwnym razie zdjęcie ostatnio wykrytej osoby; wykrywanie osoby/pojazdu/zwierzęcia, kamera wł./wył.) oraz system alarmowy adaptera alarm (tryb ochrony W domu, Poza domem, Wyłączony, alarm włamaniowy). Instancje działające jako rozszerzenie web (np. mcp) pokazują stan swojej instancji web zamiast „nie działa“",
                 "uk": "Breaking: SmartVis тепер працює в адаптері web (http://<ioBroker>:<порт web>/smartvis/) замість власного веб-сервера на порту 8099 і використовує вхід web; починаючи з web 9.1.13 та js-controller 7.2.5 керування йде з правами користувача, що увійшов. Пристрої реєструються заново – попередні налаштування можна перенести в «Ще → Налаштування»; налаштування інших пристроїв змінюють лише адміністратори. Картки інших адаптерів отримують сокет web, а разом із ним права користувача, що увійшов. Налаштування екземпляра: ігноровані адаптери вводяться як чипи замість тексту через кому. Сітка плиток із розмірами: широкі плитки для димерів, жалюзі, термостатів і медіаплеєрів з керуванням прямо на плитці; веб-компоненти інших адаптерів як плитки в кімнатах і на головній сторінці (картки з 0.19.0 стають вибраними плитками); tile.html для нативних застосунків. Додавання плитки: компоненти згруповані за адаптерами та є пошук, як у devices. Сторінка енергії для пристроїв Victron GX (адаптер victron-cerbo) у системах постійного струму, наприклад на човнах і в кемперах: сонячні панелі, берегове живлення, акумулятор і споживання. Сторінка безпеки для камер Frigate (поточний знімок на плитці та живе зображення у вікні камери через веб-розширення frigate 3.4.0, інакше знімок останньої виявленої людини; виявлення людей/транспорту/тварин, увімкнення/вимкнення камери) і система сигналізації адаптера alarm (режим охорони Вдома, Немає вдома, Вимкнено, тривога про злом). Екземпляри, що працюють як веброзширення (наприклад, mcp), показують стан свого екземпляра web замість «не запущено»",
                 "zh-cn": "Breaking：SmartVis 现在运行在 web 适配器中（http://<ioBroker>:<web 端口>/smartvis/），不再使用端口 8099 上的自有 Web 服务器，并使用 web 的登录；自 web 9.1.13 和 js-controller 7.2.5 起以已登录用户的权限进行控制。终端设备会重新注册——可在“更多 → 自定义”中接管以前的自定义设置；其他设备的自定义只有管理员可以更改。来自其他适配器的卡片使用 web 的 socket，因此具有已登录用户的权限。实例设置：忽略的适配器以标签形式输入，而不是逗号分隔的文本。带尺寸的磁贴网格：调光器、百叶窗、恒温器和媒体播放器的宽磁贴，可直接在磁贴上操作；其他适配器的 Web 组件作为房间和主页中的磁贴（0.19.0 的卡片变为收藏磁贴）；为原生应用提供 tile.html。添加磁贴：组件按适配器分组并可搜索，与 devices 相同。为直流系统（如船只和房车）中的 Victron GX 设备（适配器 victron-cerbo）提供能源页面：光伏、岸电、电池和用电。Frigate 摄像头的安全页面（通过 frigate 3.4.0 的 web 扩展在磁贴上显示当前画面、在摄像头视图中显示实时画面，否则显示最后检测到的人员图片；人员/车辆/宠物检测，摄像头开关）以及 alarm 适配器的报警系统（安防模式在家、离家、撤防，入侵报警）。作为 Web 扩展运行的实例（例如 mcp）显示其 web 实例的状态，而不是\"未运行\""
-            },
-            "0.19.2": {
-                "en": "Water, smoke and CO detectors show Alarm/OK, motion sensors Motion; rediscovery runs at the latest 5 minutes after the first object change (thanks to GermanBluefox)",
-                "de": "Wasser-, Rauch- und CO-Melder zeigen Alarm/in Ordnung, Bewegungsmelder Bewegung; Neu-Erkennung spätestens 5 Minuten nach der ersten Objektänderung (danke an GermanBluefox)",
-                "ru": "Датчики воды, дыма и CO показывают «Тревога/В норме», датчики движения — «Движение»; повторное обнаружение не позже чем через 5 минут после первого изменения объектов (спасибо GermanBluefox)",
-                "pt": "Detetores de água, fumo e CO mostram Alarme/OK, sensores de movimento Movimento; nova deteção no máximo 5 minutos após a primeira alteração de objetos (obrigado a GermanBluefox)",
-                "nl": "Water-, rook- en CO-melders tonen Alarm/OK, bewegingsmelders Beweging; herkenning uiterlijk 5 minuten na de eerste objectwijziging (dank aan GermanBluefox)",
-                "fr": "Les détecteurs d'eau, de fumée et de CO affichent Alarme/OK, les détecteurs de mouvement Mouvement ; nouvelle détection au plus tard 5 minutes après la première modification d'objet (merci à GermanBluefox)",
-                "it": "I rilevatori di acqua, fumo e CO mostrano Allarme/OK, i sensori di movimento Movimento; nuovo rilevamento al più tardi 5 minuti dopo la prima modifica degli oggetti (grazie a GermanBluefox)",
-                "es": "Los detectores de agua, humo y CO muestran Alarma/OK, los sensores de movimiento Movimiento; nueva detección como máximo 5 minutos después del primer cambio de objetos (gracias a GermanBluefox)",
-                "pl": "Czujniki wody, dymu i CO pokazują Alarm/OK, czujniki ruchu Ruch; ponowne wykrywanie najpóźniej 5 minut po pierwszej zmianie obiektów (dzięki GermanBluefox)",
-                "uk": "Датчики води, диму та CO показують «Тривога/Норма», датчики руху — «Рух»; повторне виявлення не пізніше ніж через 5 хвилин після першої зміни об'єктів (дякуємо GermanBluefox)",
-                "zh-cn": "水、烟雾和一氧化碳探测器显示“报警/正常”，运动传感器显示“有运动”；对象首次更改后最迟 5 分钟重新检测（感谢 GermanBluefox）"
             }
         },
         "titleLang": {
@@ -194,7 +194,19 @@
         "energyBatteryCharge": "",
         "energyBatteryDischarge": "",
         "energyBatterySoc": "",
-        "energyHome": ""
+        "energyHome": "",
+        "energyDayPv": "",
+        "energyDayHome": "",
+        "energyDayGridImport": "",
+        "energyDayGridExport": "",
+        "energyDayBatteryCharge": "",
+        "energyDayBatteryDischarge": "",
+        "energyTotalPv": "",
+        "energyTotalHome": "",
+        "energyTotalGridImport": "",
+        "energyTotalGridExport": "",
+        "energyTotalBatteryCharge": "",
+        "energyTotalBatteryDischarge": ""
     },
     "objects": [],
     "instanceObjects": [

@@ -1,7 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { remainingText } from '../../../src/shared/duration';
 import { t } from '../../../src/shared/i18n';
-import { formatPower, type FlowSnapshot } from '../energy';
+import { flowSummary, formatPower, type FlowSnapshot } from '../energy';
 
 /** Ab dieser Leistung gilt eine Leitung als "aktiv" (Rauschen ausblenden) */
 const THRESHOLD_W = 20;
@@ -90,51 +89,6 @@ function Line({ node, power, direction }: { node: Node; power: number; direction
             className={`flow__line${active ? ' flow__line--active' : ''} flow__line--${node.key}`}
         />
     );
-}
-
-/** Kurzfassung der Lage: Überschuss, Bezug oder ausgeglichen – mit Autarkie jetzt und Batterie */
-export function flowSummary(
-    flow: FlowSnapshot,
-    remainingMin?: number,
-): { tone: 'surplus' | 'import' | 'neutral'; text: string; details: string[] } {
-    const gi = flow.gridImport ?? 0;
-    const ge = flow.gridExport ?? 0;
-    const charge = flow.batteryCharge ?? 0;
-    const discharge = flow.batteryDischarge ?? 0;
-    const consumption = (flow.home ?? 0) + (flow.car ?? 0);
-    let tone: 'surplus' | 'import' | 'neutral' = 'neutral';
-    let text: string;
-    if (gi >= 50) {
-        tone = 'import';
-        text = `⚡ ${t('Grid import {power}', { power: formatPower(gi) })}`;
-    } else if (ge >= 50) {
-        tone = 'surplus';
-        text = `☀️ ${t('Surplus {power} is fed into the grid', { power: formatPower(ge) })}`;
-    } else if (charge >= 50 && (flow.pv ?? 0) >= 50) {
-        tone = 'surplus';
-        text = `☀️ ${t('Surplus charges the battery')}`;
-    } else if ((flow.pv ?? 0) >= 50) {
-        text = `☀️ ${t('Solar power covers the consumption')}`;
-    } else if (discharge >= 50) {
-        text = `🔋 ${t('Battery supplies the house')}`;
-    } else {
-        text = `⚖️ ${t('Balanced')}`;
-    }
-    const details: string[] = [];
-    if (consumption >= THRESHOLD_W) {
-        details.push(
-            t('Self-sufficiency now {percent} %', {
-                percent: Math.round((1 - Math.min(gi, consumption) / consumption) * 100),
-            }),
-        );
-    }
-    if (charge >= THRESHOLD_W || discharge >= THRESHOLD_W) {
-        const charging = charge >= discharge;
-        const remaining = remainingMin && remainingMin > 0 ? remainingText(charging, remainingMin) : undefined;
-        const time = remaining ? ` · ${remaining}` : '';
-        details.push(`🔋 ${charging ? t('charging') : t('discharging')}${time}`);
-    }
-    return { tone, text, details };
 }
 
 export function FlowStatus({ flow, remainingMin }: { flow: FlowSnapshot; remainingMin?: number }): React.JSX.Element {

@@ -335,15 +335,19 @@ export function discover(objects: ObjectMap, options: DiscoveryOptions): Discove
         } catch {
             controls = null;
         }
-        if (!controls?.length) {
-            // Reine CO₂-Sensoren: der type-detector verlangt für "airQuality" einen AQI-Datenpunkt,
-            // viele Messgeräte liefern aber nur die Konzentration (value.co2, ggf. über normalize)
-            const co2 = co2Control(id, filtered);
-            if (!co2) {
+        if (controls?.length) {
+            // Klimasensoren mit Zusatzwerten (z. B. VINDSTYRKA: Temperatur + PM2.5/VOC-Index): Messwerte ergänzen,
+            // die der type-detector beim Gerätetreffer nicht berücksichtigt
+            appendAirStates(id, controls, filtered, lang);
+        } else {
+            // Eigenständige Luftqualitäts-Messwerte ohne AQI: der type-detector verlangt für "airQuality"
+            // einen AQI-Datenpunkt (value.airquality), viele Sensoren liefern aber nur einzelne Werte
+            const air = airStatesOf(id, filtered, lang, new Set());
+            if (!air.length) {
                 unmatched.push({ id, reason: 'no-match' });
                 continue;
             }
-            controls = [co2];
+            controls = [{ type: Types.airQuality, states: air }];
         }
         const allowed = ADAPTER_ALLOWED_TYPES[id.split('.')[0]];
         // Szenen-Knöpfe und -Schalter einer Lichtgruppe (hue-v2: scenes.*, smartScenes.*) sind kein eigenes Gerät –
@@ -524,31 +528,95 @@ const ROOM_NAMED_TYPES: Record<string, string> = {
     presence: 'Presence sensor',
 };
 
+/** Luftqualitäts-Messwerte, die ohne AQI als eigene Werte erkannt werden (Name im Modell → Rolle) */
+const AIR_STATES: { name: string; role: RegExp }[] = [
+    { name: 'CO2', role: /^value\.co2$/ },
+    { name: 'PM25', role: /^value\.pm25$/ },
+    { name: 'PM10', role: /^value\.pm10$/ },
+    { name: 'PM1', role: /^value\.pm1$/ },
+    { name: 'TVOC', role: /^value\.tvoc$/ },
+    // VOC-Index (z. B. IKEA VINDSTYRKA): dimensionslose Bewertung, keine TVOC-Konzentration
+    { name: 'VOC_INDEX', role: /^value\.voc_index$/ },
+];
+
 /**
- * Eigenständiger CO₂-Sensor ohne AQI (z. B. MH-Z19B/MH-Z19E an ESPHome): Der type-detector verlangt beim Typ
- * "airQuality" einen AQI-Datenpunkt (value.airquality), die Konzentration (value.co2) ist dort nur optional.
- * Liefert der Kanal einen lesbaren numerischen CO₂-Wert, wird er als Luftqualität-Kachel erkannt.
+ * Luftqualitäts-Messwert eines States: über die Rolle (value.co2, value.pm25 …) oder – bei generischer Rolle
+ * "state" (ESPHome, Zigbee2MQTT, Alias) – über Name und Einheit. Nur lesbare Zahlen.
  */
-function co2Control(id: string, objects: ObjectMap): DeviceControl | null {
+function airStateName(childId: string, common: ioBroker.StateCommon, label?: string): string | undefined {
+    if (common.type !== 'number' || common.write === true) {
+        return undefined;
+    }
+    const role = String(common.role || '');
+    const match = AIR_STATES.find(a => a.role.test(role));
+    if (match) {
+        return match.name;
+    }
+    if (role !== 'state') {
+        return undefined;
+    }
+    const key = childId.split('.').pop() || '';
+    const text = `${key} ${label || ''}`.toLowerCase();
+    const unit = String(common.unit || '')
+        .trim()
+        .toLowerCase();
+    if (/pm\s?2[.,]?5/.test(text) && /µg|μg|ug/.test(unit)) {
+        return 'PM25';
+    }
+    if (/voc[\s_-]?index/.test(text)) {
+        return 'VOC_INDEX';
+    }
+    // CO₂ nur mit Einheit ppm (z. B. Alias auf eine ESPHome-Sensor-ID)
+    return /\bco2\b/.test(text) && unit === 'ppm' ? 'CO2' : undefined;
+}
+
+/** Luftqualitäts-States, die direkte Kinder von id sind und noch in keinem Treffer stecken */
+function airStatesOf(id: string, objects: ObjectMap, lang: string, skip: Set<string>): DeviceControl['states'] {
     const prefix = `${id}.`;
     const states: DeviceControl['states'] = [];
     for (const childId of Object.keys(objects)) {
         // nur direkte Kinder (States, keine tieferen Kanäle)
-        if (!childId.startsWith(prefix) || childId.indexOf('.', prefix.length) !== -1) {
+        if (!childId.startsWith(prefix) || childId.indexOf('.', prefix.length) !== -1 || skip.has(childId)) {
             continue;
         }
         const obj = objects[childId];
         if (obj?.type !== 'state') {
             continue;
         }
-        const common = obj.common as ioBroker.StateCommon;
-        const role = String(common.role || '');
-        if (common.type !== 'number' || common.write === true || !/^value\.co2(\.level)?$/.test(role)) {
-            continue;
+        const name = airStateName(childId, obj.common as ioBroker.StateCommon, getName(obj, lang));
+        if (name) {
+            states.push({ name, id: childId });
         }
-        states.push({ name: role.endsWith('.level') ? 'CO2_LEVEL' : 'CO2', id: childId });
     }
-    return states.length ? { type: Types.airQuality, states } : null;
+    return states;
+}
+
+/**
+ * Temperatur-/Feuchtesensor mit Zusatzwerten: Messwerte wie PM2.5 und VOC-Index aus demselben Kanal an den
+ * Gerätetreffer hängen, damit ein Gerät alle Werte zeigt (der type-detector kennt sie dort nicht).
+ */
+function appendAirStates(
+    id: string,
+    controls: (PatternControl | DeviceControl)[],
+    objects: ObjectMap,
+    lang: string,
+): void {
+    const target = controls.find(c => c.type === Types.temperature || c.type === Types.humidity);
+    if (!target) {
+        return;
+    }
+    const used = new Set<string>();
+    for (const c of controls) {
+        for (const s of c.states) {
+            if (s.id) {
+                used.add(s.id);
+            }
+        }
+    }
+    const extra = airStatesOf(id, objects, lang, used);
+    if (extra.length) {
+        (target.states as unknown as DeviceControl['states']).push(...extra);
+    }
 }
 
 /**

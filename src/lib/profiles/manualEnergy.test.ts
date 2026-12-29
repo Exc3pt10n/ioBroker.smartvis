@@ -20,6 +20,8 @@ const folder = (id: string, type: 'device' | 'channel', name: string): [string, 
 const objects = Object.fromEntries([
     folder('opendtu.0.total', 'channel', 'Wechselrichter'),
     st('opendtu.0.total.power', 'value.power', 'number', 'W'),
+    st('opendtu.0.total.yieldday', 'value.energy', 'number', 'Wh'),
+    st('netz.0.total.import', 'value.energy.consumed', 'number', 'kWh'),
     folder('zendure.0.battery', 'channel', 'Speicher'),
     st('zendure.0.battery.outputPackPower', 'value.power', 'number', 'W'),
     st('zendure.0.battery.electricLevel', 'value.battery', 'number', '%'),
@@ -54,6 +56,26 @@ describe('manuelle Energiequellen', () => {
         expect(manualEnergySystem(objects, undefined)).to.equal(null);
         // Ohne eigenen Namen heißt es wie in der Oberfläche benannt (Deutsch ist die Standardsprache der Tests)
         expect(manualEnergySystem(objects, { pv: 'opendtu.0.total.power' })?.name).to.equal('Manuelles Energiesystem');
+    });
+
+    it('baut Zählerstände als Zeiträume (heute und gesamt) mit ihren Einheiten', () => {
+        const energy = manualEnergySystem(objects, {
+            ...settings,
+            dayPv: 'opendtu.0.total.yieldday',
+            totalGridImport: 'netz.0.total.import',
+        });
+        expect(energy?.today?.pv?.id).to.equal('opendtu.0.total.yieldday');
+        // Einheit bleibt Wh – die Umrechnung in kWh macht die Anzeige (kwh())
+        expect(energy?.today?.pv?.unit).to.equal('Wh');
+        expect(energy?.periods?.map(p => p.key)).to.deep.equal(['day', 'total']);
+        expect(energy?.periods?.[1].totals.gridImport?.id).to.equal('netz.0.total.import');
+        // Nicht gesetzte Zähler eines Zeitraums bleiben leer
+        expect(energy?.periods?.[0].totals.gridImport).to.equal(undefined);
+        // Nur Zähler (ohne Leistungen) ergibt trotzdem ein System; Zeiträume ohne Werte fallen weg
+        const totalsOnly = manualEnergySystem(objects, { totalPv: 'opendtu.0.total.yieldday' });
+        expect(totalsOnly?.today).to.equal(undefined);
+        expect(totalsOnly?.periods?.map(p => p.key)).to.deep.equal(['total']);
+        expect(totalsOnly?.periods?.[0].totals.pv?.name).to.equal('PV');
     });
 
     it('erscheint im Modell und hält die States der Geräte-Erkennung vor', () => {

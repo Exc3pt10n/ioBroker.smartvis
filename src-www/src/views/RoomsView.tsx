@@ -246,10 +246,11 @@ function RoomCard({
                     {room.name}
                     {room.hidden && <span className="badge">ausgeblendet</span>}
                 </span>
-                {status.temperature !== undefined || status.humidity !== undefined ? (
+                {status.temperature !== undefined || status.humidity !== undefined || status.co2 !== undefined ? (
                     <span className="room__climate">
                         {status.temperature !== undefined && <span>🌡️ {fmt(status.temperature, 1)}°</span>}
                         {status.humidity !== undefined && <span>💧 {fmt(status.humidity, 0)} %</span>}
+                        {status.co2 !== undefined && <span>CO₂ {fmt(status.co2, 0)} ppm</span>}
                     </span>
                 ) : null}
                 {badges.length > 0 && !editing && (
