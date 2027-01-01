@@ -63,7 +63,7 @@ Frontend (React + Vite PWA, @iobroker/socket-client)
   user of the web connection (`obj.user`, web ≥ 9.1.13 with js-controller ≥ 7.2.5) is used for writes, so the ACL
   of ioBroker applies.
 - Login, HTTPS and the rights to use the socket are those of the web instance. The user needs the `sendto` permission.
-- Camera pictures are loaded from the file storage through web (`/smartvis.0/snapshots/…`, `/eufy-next.0/…`).
+- Camera pictures, clips and recordings are loaded from the file storage through web (`/smartvis.0/snapshots/…`, `/eufy-next.0/…`).
 - Customizations made in edit mode are stored per end device in the ioBroker file storage (`smartvis.0/overrides.json`).
 
 ## Tile grid
