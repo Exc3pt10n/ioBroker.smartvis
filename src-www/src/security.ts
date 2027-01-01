@@ -1,7 +1,7 @@
 import { t } from '../../src/shared/i18n';
 import { useEffect, useState } from 'react';
 import type { SvDevice, SvModel, SvSecurityStation, SvStateValue } from '../../src/shared/protocol';
-import { cameraInfo, stationAlarm } from './cameras';
+import { stationAlarm } from './cameras';
 import { connection } from './connection';
 import { isActive } from './device';
 
@@ -78,23 +78,6 @@ export function activeAlarms(model: SvModel, states: States, devices: SvDevice[]
     const stations = (model.securityStations || []).filter(s => stationAlarm(s, states));
     const detectors = devices.filter(d => ALARM_TYPES.includes(d.type) && isActive(d, states));
     return [...stations.map(s => t('Alarm {name}', { name: s.name })), ...detectors.map(d => d.name)];
-}
-
-/** Jüngste Kamera-Erkennung (laufend oder Ereignisbild jünger als maxAgeMs) */
-export function recentDetections(
-    model: SvModel,
-    states: States,
-    now: number,
-    maxAgeMs = 10 * 60_000,
-): { cameraId: string; ts: number; events: string[] }[] {
-    return (model.cameras || [])
-        .map(c => {
-            const info = cameraInfo(c, states);
-            return { cameraId: c.id, ts: info.imageTs ?? 0, events: info.events, disabled: info.disabled };
-        })
-        .filter(x => !x.disabled && (x.events.length > 0 || (x.ts && now - x.ts <= maxAgeMs)))
-        .sort((a, b) => b.ts - a.ts)
-        .map(({ cameraId, ts, events }) => ({ cameraId, ts, events }));
 }
 
 /** Aktuelle Zeit, regelmäßig aufgefrischt (für "vor 10 Minuten" o. ä.) */

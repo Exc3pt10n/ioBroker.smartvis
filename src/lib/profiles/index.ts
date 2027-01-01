@@ -49,6 +49,8 @@ export interface ProfilesResult {
     pvForecast: SvPvForecast[];
     weatherWarnings: SvWeatherWarning[];
     cameras: SvCamera[];
+    /** Listen der letzten Kamera-Ereignisse (JSON), je Instanz eine */
+    cameraEvents: SvStateRef[];
     securityStations: SvSecurityStation[];
     /** Instanzen, die vollständig von einem Profil abgebildet werden */
     claimedInstances: string[];
@@ -64,6 +66,7 @@ export function runProfiles(objects: ObjectMap, lang: string, isIgnored: (id: st
         pvForecast: [],
         weatherWarnings: [],
         cameras: [],
+        cameraEvents: [],
         securityStations: [],
         claimedInstances: [],
     };
@@ -87,6 +90,9 @@ export function runProfiles(objects: ObjectMap, lang: string, isIgnored: (id: st
             }
             if (found.cameras) {
                 result.cameras.push(...found.cameras);
+            }
+            if (found.cameraEvents) {
+                result.cameraEvents.push(found.cameraEvents);
             }
             if (found.securityStations) {
                 result.securityStations.push(...found.securityStations);

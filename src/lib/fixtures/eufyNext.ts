@@ -121,3 +121,38 @@ export function eufyNextTree(): Tree {
     arming(indoor);
     return t;
 }
+
+/** Dieselben Geräte mit den neuen Datenpunkten von eufy-next 0.17 (Clips, Aufnahmen, Zoom, Gegensprechen, Ereignisliste) */
+export function eufyNext017Tree(): Tree {
+    const t = eufyNextTree();
+    t.state('eufy-next.0.info.recentEvents', { type: 'string', role: 'json' });
+    for (const sn of ['T8142N0000000011', 'T8142N0000000012', 'T8410P0000000021']) {
+        const d = `eufy-next.0.${sn}`;
+        const video = (channel: string, button: string, busy: string): void => {
+            t.channel(`${d}.${channel}`, channel)
+                .state(`${d}.${channel}.${button}`, { type: 'boolean', role: 'button', read: false, write: true })
+                .state(`${d}.${channel}.${busy}`, { type: 'boolean', role: 'indicator' })
+                .state(`${d}.${channel}.url`, { type: 'string', role: 'url' })
+                .state(`${d}.${channel}.path`, { type: 'string', role: 'text' })
+                .state(`${d}.${channel}.updated`, { type: 'number', role: 'value.time' })
+                .state(`${d}.${channel}.error`, { type: 'string', role: 'text' });
+        };
+        video('clip', 'record', 'recording');
+        t.state(`${d}.livestream.error`, { type: 'string', role: 'text' })
+            .state(`${d}.livestream.autoStart`, { type: 'boolean', role: 'switch', write: true })
+            .state(`${d}.events.personDetected.personName`, { type: 'string', role: 'text' })
+            .state(`${d}.events.personDetected.personId`, { type: 'number', role: 'value' })
+            .channel(`${d}.speaker`, 'Speaker')
+            .state(`${d}.speaker.play`, { type: 'string', role: 'text', write: true })
+            .state(`${d}.speaker.playing`, { type: 'boolean', role: 'indicator' })
+            .state(`${d}.speaker.talkUrl`, { type: 'string', role: 'url' });
+        if (sn.startsWith('T8142')) {
+            // nur Kameras an einer HomeBase
+            video('recording', 'load', 'loading');
+            t.state(`${d}.recording.eventTime`, { type: 'number', role: 'value.time' });
+        } else {
+            t.state(`${d}.ptz.zoom`, { type: 'number', role: 'level', write: true, min: 1 });
+        }
+    }
+    return t;
+}

@@ -291,6 +291,9 @@ export function cameraRefs(c: SvCamera): { read: SvStateRef[]; write: SvStateRef
         c.panRight,
         c.tiltUp,
         c.tiltDown,
+        c.zoom,
+        c.clip?.start,
+        c.recording?.start,
         ...(c.settings || []).map(s => s.state),
     ].filter((r): r is SvStateRef => !!r?.write);
     const read = [
@@ -309,6 +312,11 @@ export function cameraRefs(c: SvCamera): { read: SvStateRef[]; write: SvStateRef
         // Ohne Abo kämen "Stream läuft" und die Fehlermeldung nie in der App an (Player bliebe ungeladen)
         c.liveActive,
         c.liveError,
+        c.zoom,
+        c.personName,
+        c.talkUrl,
+        ...(c.eventTimes || []),
+        ...[c.clip, c.recording].flatMap(v => (v ? [v.busy, v.url, v.updated, v.eventTime, v.error] : [])),
         c.enabled,
         c.light,
     ].filter((r): r is SvStateRef => !!r);

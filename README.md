@@ -26,7 +26,7 @@ SmartVis detects devices and rooms automatically and shows them as an installabl
 - **Climate and air quality**: `toshiba-ac` air conditioners; fans from the function "ventilation"; CO₂, PM1/PM2.5/PM10, TVOC and VOC index as air-quality tiles – also with the generic role `state` by name and unit (ESPHome, zigbee2mqtt, aliases), merged into temperature/humidity sensors where they share a channel; Zigbee `available` shows "not reachable"
 - **Shading** via [shuttercontrol](https://github.com/simatec/ioBroker.shuttercontrol): all blinds, areas, automation, sun protection, holiday
 - **Weather**: local weather station (HmIP-SWO-*, HM-WDS100, HmIP-SLO light sensors) or `openweathermap`, `weatherunderground`, `daswetter`; official warnings from `dwd`; 24-hour temperature chart and brightness bars per direction
-- **Security**: security mode of all stations, alarm, smoke/water/CO detectors, windows & doors, motion and presence sensors; eufy cameras via [`eufy-next`](https://github.com/Exc3pt10n/ioBroker.eufy-next) (recommended) or `eusec` with event picture, detection (person, motion, pet, sound, crying, vehicle, doorbell), **livestream with sound** (go2rtc), light, pan/tilt, signal strength of battery cameras and camera settings; Frigate cameras (`frigate`) with the current and the live picture (web extension of frigate ≥ 3.4.0) or the last event picture, and detection; the alarm system of the adapter `alarm`
+- **Security**: security mode of all stations, alarm, smoke/water/CO detectors, windows & doors, motion and presence sensors; eufy cameras via [`eufy-next`](https://github.com/Exc3pt10n/ioBroker.eufy-next) (recommended) or `eusec` with event picture, detection (person, motion, pet, sound, crying, vehicle, doorbell), **livestream with sound** (go2rtc), recent events with pictures, recordings, clips and talking (`eufy-next`), light, pan/tilt, signal strength of battery cameras and camera settings; Frigate cameras (`frigate`) with the current and the live picture (web extension of frigate ≥ 3.4.0) or the last event picture, and detection; the alarm system of the adapter `alarm`
 - **More**: ioBroker status (hosts with CPU, memory, disk; adapter instances with problems first), battery overview with battery type from the device model (e.g. "2× AAA", "CR2450"; table from the [Battery Notes](https://github.com/andrew-codechimp/HA-Battery-Notes) library, MIT), detection diagnosis with anonymous report, and customisations (copy from another device, save as default for new devices, reset)
 - **Further device adapters** with corrected roles and readable names: `shelly`, `sonoff` (Tasmota), `tuya`, `fritzdect`, `zigbee`, `zigbee2mqtt`, `deconz`, `esphome`, `alexa2`, `hue`, `hue-v2`, `philips-hue` (lights, rooms, zones, scenes, smart scenes, motion and presence sensors)
 - **Edit mode** (✎): rename, move to another or a new room, hide, mark as favourite, arrange tiles, rooms and sections by drag & drop; customisations **per end device** (phone and tablet can look different), stored in the ioBroker file storage (`smartvis.0/overrides.json`, part of backups); they follow devices whose adapter rewrites their object IDs to ASCII; can be disabled in the instance settings
@@ -78,6 +78,15 @@ See [DEVELOPMENT.md](DEVELOPMENT.md).
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+
+### 0.25.0 (2027-01-01)
+
+- (Exc3pt10n) Security: new section "Recent events" with the last events of the eufy-next cameras and their pictures (`info.recentEvents`, eufy-next ≥ 0.16.0); the camera view shows those of the camera
+- (Exc3pt10n) eufy-next ≥ 0.17.0: a person recognised by the HomeBase 3 is shown by name instead of "Person"; link to the page for talking through the camera (`speaker.talkUrl`, option of eufy-next, needs HTTPS there)
+- (Exc3pt10n) Camera view: load and watch the camera's recording of the last event (`recording.load`, eufy-next ≥ 0.16.0), record and watch a clip (`clip.record`, ≥ 0.14.0), zoom on cameras with a zoom lens (`ptz.zoom`, ≥ 0.15.0)
+- (Exc3pt10n) Closing the camera view no longer ends the livestream for viewers on other devices: eufy-next ≥ 0.14.0 ends a stream without viewers itself (its option "End when nobody is watching"). "Stop livestream" still ends it for everybody
+- (Exc3pt10n) Livestream of eufy-next: SmartVis waits for the adapter's second attempt before it reports a failed start, and says that an interrupted picture comes back by itself
+- (Exc3pt10n) "Just detected" follows the events of eufy-next; a still from a livestream or "Current picture" no longer counts as a detection
 
 ### 0.24.0 (2026-12-29)
 

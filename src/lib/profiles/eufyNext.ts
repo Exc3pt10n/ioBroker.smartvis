@@ -1,5 +1,5 @@
 import { t } from '../../shared/i18n';
-import type { SvCamera, SvCameraSetting, SvSecurityStation, SvStateRef } from '../../shared/protocol';
+import type { SvCamera, SvCameraSetting, SvCameraVideo, SvSecurityStation, SvStateRef } from '../../shared/protocol';
 import { getName } from '../names';
 import { translate } from './eusec';
 import { ref, type AdapterProfile, type ObjectMap } from './types';
@@ -178,11 +178,45 @@ function event(objects: ObjectMap, id: string, names: string[], label: string): 
     return undefined;
 }
 
+/** Ereignisse, die als Erkennung zählen (Kennungen des eufy-SDK) */
+const DETECTIONS = [
+    'motion',
+    'personDetected',
+    'strangerDetected',
+    'petDetection',
+    'dogDetected',
+    'soundDetected',
+    'cryingDetected',
+    'doorbellPress',
+    'vehicleDetected',
+    'packageDelivered',
+    'packageTaken',
+];
+
+/** Kanal mit einem Video auf Tastendruck: `clip` (Taste `record`) oder `recording` (Taste `load`) */
+function video(objects: ObjectMap, base: string, start: string, busy: string): SvCameraVideo | undefined {
+    const button = ref(objects, `${base}.${start}`, 'Load video');
+    const url = ref(objects, `${base}.url`, 'Video');
+    if (!button?.write || !url) {
+        return undefined;
+    }
+    return {
+        start: button,
+        url,
+        busy: ref(objects, `${base}.${busy}`, 'Video is being created'),
+        updated: ref(objects, `${base}.updated`, 'Time of the video'),
+        eventTime: ref(objects, `${base}.eventTime`, 'Time of the event'),
+        error: ref(objects, `${base}.error`, 'Video error'),
+    };
+}
+
 /**
  * eufy (ioBroker.eufy-next): je Gerät `eufy-next.0.<SN>`, ein Kanal je Fähigkeit aus dem Manifest des eufy-SDK.
  * Kameras haben `camera.*` und `snapshot.url` (Ereignisbild, vom neuen SDK korrekt entschlüsselt), Stationen
  * (HomeBase, Innenkameras mit eigener Station) `arming.mode`. Livestream ab eufy-next 0.2.0 über die mitgelieferte
- * go2rtc-Seite (`livestream.start/stop/url`), außerdem "Aktuelles Bild" (`snapshot.refreshLive`).
+ * go2rtc-Seite (`livestream.start/stop/url`), außerdem "Aktuelles Bild" (`snapshot.refreshLive`). Ab 0.14.0 Clips
+ * (`clip.*`) und ein Ende ohne Zuschauer, ab 0.15.0 `ptz.zoom`, ab 0.16.0 `recording.*` und `info.recentEvents`,
+ * ab 0.17.0 `personName` und `speaker.talkUrl`.
  */
 export const eufyNextProfile: AdapterProfile = {
     adapter: 'eufy-next',
@@ -215,6 +249,11 @@ export const eufyNextProfile: AdapterProfile = {
                 continue;
             }
             const native = (obj.native || {}) as { model?: unknown };
+            const person = event(objects, id, ['personDetected', 'strangerDetected'], 'Person');
+            const eventTimes = DETECTIONS.map(name => s(`events.${name}.lastTriggered`, 'Time of the event')).filter(
+                (r): r is SvStateRef => !!r,
+            );
+            const clip = video(objects, `${id}.clip`, 'record', 'recording');
             cameras.push({
                 id,
                 name,
@@ -225,7 +264,12 @@ export const eufyNextProfile: AdapterProfile = {
                 pictureUsable: !!picture,
                 pictureRefresh: s('snapshot.refreshLive', 'Take current picture'),
                 motion: event(objects, id, ['motion'], 'Motion'),
-                person: event(objects, id, ['personDetected', 'strangerDetected'], 'Person'),
+                person,
+                // Der Name gehört zu personDetected, nicht zu einer als fremd gemeldeten Person
+                personName: person?.id.endsWith('.personDetected.triggered')
+                    ? s('events.personDetected.personName', 'Name of the person')
+                    : undefined,
+                ...(eventTimes.length && { eventTimes }),
                 pet: event(objects, id, ['petDetection', 'dogDetected'], 'Pet'),
                 sound: event(objects, id, ['soundDetected'], 'Sound'),
                 crying: event(objects, id, ['cryingDetected'], 'Crying'),
@@ -247,6 +291,11 @@ export const eufyNextProfile: AdapterProfile = {
                 liveUrl: s('livestream.url', 'Livestream'),
                 liveActive: s('livestream.active', 'Livestream active'),
                 liveError: s('livestream.error', 'Livestream error'),
+                // Clips und das Ende ohne Zuschauer kamen mit derselben Version (0.14.0)
+                ...(clip && { clip, liveEndsUnwatched: true }),
+                recording: video(objects, `${id}.recording`, 'load', 'loading'),
+                talkUrl: s('speaker.talkUrl', 'Talk through the camera'),
+                zoom: s('ptz.zoom', 'Zoom'),
                 panLeft: s('ptz.left', 'Pan left'),
                 panRight: s('ptz.right', 'Pan right'),
                 tiltUp: s('ptz.up', 'Tilt up'),
@@ -263,6 +312,11 @@ export const eufyNextProfile: AdapterProfile = {
                 c.stationId ??= bases[0].id;
             }
         }
-        return cameras.length || stations.length ? { cameras, securityStations: stations } : null;
+        const cameraEvents = cameras.length
+            ? ref(objects, `${instance}.info.recentEvents`, 'Recent events')
+            : undefined;
+        return cameras.length || stations.length
+            ? { cameras, securityStations: stations, ...(cameraEvents && { cameraEvents }) }
+            : null;
     },
 };

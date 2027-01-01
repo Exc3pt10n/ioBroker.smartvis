@@ -1,5 +1,44 @@
 /** Deutsche Übersetzungen: englischer Text (wie im Code) → deutscher Text */
 export const DE: Record<string, string> = {
+    'Load video': 'Video laden',
+    Video: 'Video',
+    'Video is being created': 'Video wird erstellt',
+    'Time of the video': 'Zeitpunkt des Videos',
+    'Time of the event': 'Zeitpunkt des Ereignisses',
+    'Video error': 'Video-Fehler',
+    'Name of the person': 'Name der Person',
+    'Talk through the camera': 'Über die Kamera sprechen',
+    Zoom: 'Zoom',
+    'Zoom {n}×': 'Zoom {n}×',
+    'Recent events': 'Letzte Ereignisse',
+    'Unknown person': 'Unbekannte Person',
+    'Package delivered': 'Paket zugestellt',
+    'Package taken': 'Paket abgeholt',
+    'If only the connection to the camera was interrupted, the picture comes back by itself after a few seconds.':
+        'Hat nur die Verbindung zur Kamera ausgesetzt, kommt das Bild nach einigen Sekunden von selbst wieder.',
+    'This can take a moment: battery cameras do not always wake up at once.':
+        'Das kann etwas dauern: Akku-Kameras wachen nicht immer sofort auf.',
+    Talk: 'Sprechen',
+    'Opens a page that sends your microphone to the camera until you close it. Wakes the camera.':
+        'Öffnet eine Seite, die das Mikrofon an die Kamera sendet, solange sie offen ist. Weckt die Kamera.',
+    'Talking through the camera needs HTTPS: turn it on for the player in the settings of eufy-next.':
+        'Sprechen über die Kamera braucht HTTPS: In den Einstellungen von eufy-next für den Player einschalten.',
+    Videos: 'Videos',
+    'Recording of the last event': 'Aufnahme des letzten Ereignisses',
+    'Load recording': 'Aufnahme laden',
+    'Loading recording …': 'Aufnahme wird geladen …',
+    Clip: 'Clip',
+    'Record clip': 'Clip aufnehmen',
+    'Recording clip …': 'Clip wird aufgenommen …',
+    'That did not work: {error}': 'Das hat nicht geklappt: {error}',
+    'This browser cannot play the video (the camera may record in H.265).':
+        'Dieser Browser kann das Video nicht abspielen (möglicherweise nimmt die Kamera in H.265 auf).',
+    'Open video': 'Video öffnen',
+    'Open camera': 'Kamera öffnen',
+    'Show fewer': 'Weniger anzeigen',
+    'Show all {n}': 'Alle {n} anzeigen',
+    'Doorbell, persons and motion of the cameras appear here with their pictures.':
+        'Klingeln, Personen und Bewegungen der Kameras erscheinen hier mit Bild.',
     'Livestream active': 'Livestream aktiv',
     'Livestream error': 'Livestream-Fehler',
     'The livestream did not start': 'Der Livestream ist nicht gestartet',
