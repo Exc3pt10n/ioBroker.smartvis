@@ -9,7 +9,7 @@ import { deflateSync } from 'node:zlib';
 import { dirname, join } from 'node:path';
 import { buildDiagnosis } from '../src/lib/diagnosis';
 import { dwdTree, openweathermapTree } from '../src/lib/fixtures/weather';
-import { eufyNextTree } from '../src/lib/fixtures/eufyNext';
+import { eufyNext017Tree } from '../src/lib/fixtures/eufyNext';
 import { discover } from '../src/lib/discovery';
 import { applyEdit, applyOverrides } from '../src/lib/overrides';
 import { historyOptions, holdGaps } from '../src/lib/history';
@@ -677,7 +677,7 @@ dwdNow(
 dwdNow('instruction', 'ACHTUNG! Hinweis auf mögliche Gefahren: Es können zum Beispiel einzelne Äste herabstürzen.');
 
 // eufy-Kameras (eufy-next): HomeBase mit zwei Außenkameras, eine Innenkamera mit eigener Station (im Privatmodus)
-Object.assign(objects, eufyNextTree().objects);
+Object.assign(objects, eufyNext017Tree().objects);
 
 // Instanzen aus den Fixtures: als laufende Dienste kennzeichnen
 for (const id of [
@@ -724,6 +724,34 @@ const homeBase = 'T8010N0000000001';
     eufy(`${c}.battery.workingMode`, 'Optimal Surveillance');
 });
 const indoorCam = 'T8410P0000000021';
+// Die Haustürkamera hat gerade eine bekannte Person erkannt
+eufy('T8142N0000000011.events.personDetected.personName', 'Anna');
+eufy('T8142N0000000011.events.personDetected.lastTriggered', Date.now() - 20_000);
+eufy('T8142N0000000011.speaker.talkUrl', 'https://localhost:8123/webrtc.html?src=demo_talk&media=microphone');
+eufy('T8142N0000000012.speaker.talkUrl', 'http://localhost:8123/webrtc.html?src=demo_talk&media=microphone');
+eufy(
+    'info.recentEvents',
+    JSON.stringify(
+        (
+            [
+                ['T8142N0000000011', 'personDetected', 0.3],
+                ['T8142N0000000011', 'doorbellPress', 25],
+                ['T8142N0000000012', 'vehicleDetected', 180],
+                ['T8142N0000000012', 'packageDelivered', 320],
+                ['T8142N0000000011', 'motion', 700],
+                ['T8142N0000000012', 'petDetection', 1500],
+                ['T8142N0000000011', 'strangerDetected', 1900],
+            ] as const
+        ).map(([device, event, minutes]) => ({
+            time: Date.now() - minutes * 60_000,
+            device,
+            name: device,
+            event,
+            // wie bei eufy-next: leer, solange das Bild fehlt
+            image: event === 'motion' ? '' : `/files/eufy-next.0/${device}/events/${minutes}-${event}.jpg`,
+        })),
+    ),
+);
 eufy(`${indoorCam}.snapshot.url`, `/files/eufy-next.0/${indoorCam}/snapshot.jpg`, 2 * 86_400_000);
 eufy(`${indoorCam}.info.available`, true);
 eufy(`${indoorCam}.camera.enabled`, false);
@@ -810,8 +838,14 @@ function gradientPng(from: [number, number, number], to: [number, number, number
 
 /** Demo-Ereignisbild: Farbverlauf mit Kameraname (statt echter Aufnahmen); ohne SVG im Accept-Kopf als PNG */
 function demoPicture(path: string, accept = ''): { data: Buffer; mimeType: string } | null {
-    // Ereignisbild von eufy-next ".../<Kamera>/snapshot.jpg"
-    const serial = /\/([^/]+)\/snapshot\.jpg$/.exec(path)?.[1];
+    // Videos: SMARTVIS_VIDEO=<Datei.mp4>
+    if (path.endsWith('.mp4')) {
+        return process.env.SMARTVIS_VIDEO
+            ? { data: readFileSync(process.env.SMARTVIS_VIDEO), mimeType: 'video/mp4' }
+            : null;
+    }
+    // Ereignisbild von eufy-next ".../<Kamera>/snapshot.jpg" bzw. ".../<Kamera>/events/<Zeit>-<Ereignis>.jpg"
+    const serial = /\/([^/]+)\/(?:snapshot|events\/[^/]+)\.jpg$/.exec(path)?.[1];
     const id = Object.keys(objects).find(k => objects[k].type === 'device' && k === `eufy-next.0.${serial}`);
     if (!id) {
         return null;
@@ -886,6 +920,7 @@ const hub = new SmartVisHub(
                 simulateShutterControl(id, val);
                 simulateSnapshot(id);
                 simulateLivestream(id);
+                simulateVideo(id);
                 // Hue-Raumgruppe schaltet wie die Bridge ihre Lampen mit
                 simulateHueScene(id, val);
                 const groupLamps: Record<string, string[]> = {
@@ -917,6 +952,30 @@ function simulateSnapshot(id: string): void {
         states[urlId] = { val: states[urlId]?.val ?? null, ack: true, ts: Date.now() };
         hub.queueState(urlId, states[urlId]);
     }, 2000);
+}
+
+/** Clip und Aufnahme wie eufy-next: kurz beschäftigt, dann das Video (SMARTVIS_VIDEO) oder eine Fehlermeldung */
+function simulateVideo(id: string): void {
+    const m = /^(eufy-next\.0\.([^.]+)\.(?:clip|recording))\.(record|load)$/.exec(id);
+    if (!m) {
+        return;
+    }
+    const set = (key: string, val: SvStateValue['val']): void => {
+        states[`${m[1]}.${key}`] = { val, ack: true, ts: Date.now() };
+        hub.queueState(`${m[1]}.${key}`, states[`${m[1]}.${key}`]);
+    };
+    const clip = m[3] === 'record';
+    set(clip ? 'recording' : 'loading', true);
+    set('error', '');
+    setTimeout(() => {
+        if (process.env.SMARTVIS_VIDEO) {
+            set('url', `/files/eufy-next.0/${m[2]}/${clip ? 'clip' : 'recording'}.mp4`);
+            set('updated', Date.now());
+        } else {
+            set('error', 'the demo has no video (set SMARTVIS_VIDEO)');
+        }
+        set(clip ? 'recording' : 'loading', false);
+    }, 3000);
 }
 
 /** Livestream wie eufy-next: Adresse und "aktiv" setzen, nach 20 s (statt 120 s) Höchstdauer wieder leeren */

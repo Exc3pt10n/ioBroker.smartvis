@@ -22,6 +22,8 @@ export interface ProfileResult {
     /** Amtliche Wetterwarnungen (DWD) */
     warnings?: SvWeatherWarning[];
     cameras?: SvCamera[];
+    /** Liste der letzten Kamera-Ereignisse (JSON) */
+    cameraEvents?: SvStateRef;
     securityStations?: SvSecurityStation[];
 }
 

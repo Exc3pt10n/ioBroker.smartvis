@@ -269,6 +269,7 @@ export function discover(objects: ObjectMap, options: DiscoveryOptions): Discove
             writableIds.add(r.id);
         });
     }
+    profiles.cameraEvents.forEach(r => stateIds.add(r.id));
     const claimed = profiles.claimedInstances.map(i => `${i}.`);
     const isClaimed = (id: string): boolean => claimed.some(prefix => id.startsWith(prefix));
 
@@ -499,6 +500,7 @@ export function discover(objects: ObjectMap, options: DiscoveryOptions): Discove
         weather: [...profiles.weather].sort((a, b) => Number(a.source === 'service') - Number(b.source === 'service')),
         weatherWarnings: profiles.weatherWarnings,
         cameras: profiles.cameras,
+        ...(profiles.cameraEvents.length && { cameraEvents: profiles.cameraEvents }),
         securityStations: profiles.securityStations,
         shutterControl: profiles.shutterControl,
         scenes,

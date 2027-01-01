@@ -25,6 +25,8 @@ its own WebSocket at `/ws`, with the same hub as the adapter. The adapter itself
 
 The demo uses German texts by default; `SMARTVIS_LANG=en npm run demo` shows the English user interface.
 
+`SMARTVIS_VIDEO=<file.mp4> npm run demo` plays this file as clip and recording of the demo cameras.
+
 The demo brings an example web component (`scripts/demo-components`). Components of real adapters can be tried with
 `SMARTVIS_WC="echarts=<path>/iobroker.echarts/admin;openweathermap=<path>/iobroker.openweathermap/admin" npm run demo`
 (the admin folder of the unpacked npm package, `io-package.json` next to it).

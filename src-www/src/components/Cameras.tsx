@@ -1,7 +1,27 @@
 import { t } from '../../../src/shared/i18n';
 import { useEffect, useRef, useState } from 'react';
-import type { SvCamera, SvCameraSetting, SvSecurityStation } from '../../../src/shared/protocol';
-import { cameraInfo, eventTime, liveStreamUrl, shortEventTime, signalText, stationAlarm } from '../cameras';
+import type {
+    SvCamera,
+    SvCameraSetting,
+    SvCameraVideo,
+    SvSecurityStation,
+    SvStateRef,
+} from '../../../src/shared/protocol';
+import {
+    cameraEvents,
+    cameraInfo,
+    eventTime,
+    liveStartTimeout,
+    liveStreamUrl,
+    shortEventTime,
+    signalText,
+    stationAlarm,
+    stopOnClose,
+    talkInfo,
+    videoInfo,
+    zoomFactors,
+    type CameraEvent,
+} from '../cameras';
 import { connection, useConnection } from '../connection';
 import { webUrl } from '../web';
 import { SelectState } from '../views/DeviceDetail';
@@ -201,10 +221,11 @@ export function StationRow({ station }: { station: SvSecurityStation }): React.J
 
 /**
  * Detailansicht einer Kamera: großes Ereignisbild, Status, Livestream (go2rtc-Seite des eusec-Adapters),
- * Kamera an/aus, Licht und Schwenken. Ein gestarteter Stream wird beim Schließen beendet (Akku schonen).
+ * Kamera an/aus, Licht und Schwenken. Ein gestarteter Stream wird beim Schließen beendet (Akku schonen), wenn der
+ * Adapter das ohne Zuschauer nicht selbst tut.
  */
-/** So lange darf der Start eines Livestreams dauern (Akku-Kameras wecken, Verbindung über die HomeBase) */
-const LIVE_START_TIMEOUT_MS = 45_000;
+/** Danach sagt die Ansicht, dass der Start noch dauern kann */
+const LIVE_SLOW_MS = 20_000;
 /** Uhren von Browser und ioBroker-Host gehen selten genau gleich */
 const CLOCK_TOLERANCE_MS = 2000;
 
@@ -224,9 +245,15 @@ export function CameraSheet({ camera, onClose }: { camera: SvCamera; onClose: ()
     // Beim Schließen: laufenden Stream beenden. Abhängig nur von der State-ID – das Kamera-Objekt ist nach
     // jedem neuen Model (z. B. nach einer Neu-Erkennung) ein anderes, das darf den Stream nicht beenden.
     const stopId = camera.liveStop?.id;
+    // Seit wann der Player offen ist; undefined = (noch) nicht
+    const watchedSince = useRef<number | undefined>(undefined);
+    const cameraRef = useRef(camera);
+    useEffect(() => {
+        cameraRef.current = camera;
+    }, [camera]);
     useEffect(
         () => () => {
-            if (liveRef.current && stopId) {
+            if (liveRef.current && stopId && stopOnClose(cameraRef.current, watchedSince.current, Date.now())) {
                 connection.setState(stopId, true);
             }
         },
@@ -242,17 +269,27 @@ export function CameraSheet({ camera, onClose }: { camera: SvCamera; onClose: ()
         setSawReady(true);
     }
     const ended = live && sawReady && !ready;
+    const watching = live && ready;
+    useEffect(() => {
+        watchedSince.current = watching ? Date.now() : undefined;
+    }, [watching]);
     // Start ohne Erfolg: Fehlermeldung des Adapters oder nach einer Wartezeit kein aktiver Stream
     const [timedOut, setTimedOut] = useState(false);
+    const [slow, setSlow] = useState(false);
+    const startTimeout = liveStartTimeout(camera);
     const [attempt, setAttempt] = useState(0);
     const [startedAt, setStartedAt] = useState(0);
     useEffect(() => {
         if (!live || sawReady) {
             return;
         }
-        const timer = window.setTimeout(() => setTimedOut(true), LIVE_START_TIMEOUT_MS);
-        return () => window.clearTimeout(timer);
-    }, [live, sawReady, attempt]);
+        const timer = window.setTimeout(() => setTimedOut(true), startTimeout);
+        const slowTimer = window.setTimeout(() => setSlow(true), LIVE_SLOW_MS);
+        return () => {
+            window.clearTimeout(timer);
+            window.clearTimeout(slowTimer);
+        };
+    }, [live, sawReady, attempt, startTimeout]);
     // Fehlermeldung nur, wenn sie zu diesem Versuch gehört (eufy-next leert sie erst kurz nach dem neuen Start)
     const startError =
         info.liveError && (info.liveErrorTs ?? 0) >= startedAt - CLOCK_TOLERANCE_MS ? info.liveError : undefined;
@@ -263,6 +300,7 @@ export function CameraSheet({ camera, onClose }: { camera: SvCamera; onClose: ()
             connection.setState(camera.liveStart.id, true);
             setSawReady(false);
             setTimedOut(false);
+            setSlow(false);
             setAttempt(n => n + 1);
             setStartedAt(Date.now());
             setLive(true);
@@ -277,6 +315,8 @@ export function CameraSheet({ camera, onClose }: { camera: SvCamera; onClose: ()
     const room = model?.rooms.find(r => r.id === camera.roomId)?.name;
     const station = model?.securityStations?.find(s => s.id === camera.stationId);
     const ptz = camera.panLeft || camera.panRight || camera.tiltUp || camera.tiltDown;
+    const talk = talkInfo(camera, states);
+    const events = model ? cameraEvents(model, states).filter(e => e.cameraId === camera.id) : [];
     const press = (ref: typeof camera.panLeft): void => {
         if (ref) {
             connection.setState(ref.id, true);
@@ -338,11 +378,28 @@ export function CameraSheet({ camera, onClose }: { camera: SvCamera; onClose: ()
                                             ? t(
                                                   'eusec limits the duration (setting “Max camera livestream duration”, default 120 s)',
                                               )
-                                            : t('The adapter limits the duration to save the battery (default 120 s)')}
+                                            : startError ||
+                                              t('The adapter limits the duration to save the battery (default 120 s)')}
                                     </small>
+                                    {camera.liveEndsUnwatched && !startError && (
+                                        <small>
+                                            {t(
+                                                'If only the connection to the camera was interrupted, the picture comes back by itself after a few seconds.',
+                                            )}
+                                        </small>
+                                    )}
                                 </span>
                             ) : (
-                                t('Starting stream …')
+                                <span>
+                                    {t('Starting stream …')}
+                                    {slow && (
+                                        <small>
+                                            {t(
+                                                'This can take a moment: battery cameras do not always wake up at once.',
+                                            )}
+                                        </small>
+                                    )}
+                                </span>
                             )}
                         </div>
                     )
@@ -470,6 +527,30 @@ export function CameraSheet({ camera, onClose }: { camera: SvCamera; onClose: ()
                             </button>
                         </div>
                     )}
+                    {camera.zoom?.write && !info.disabled && <ZoomControl zoom={camera.zoom} />}
+                    {talk && !info.disabled && (
+                        <div>
+                            {talk.secure && (
+                                <a
+                                    className="action camera__talk"
+                                    href={talk.url}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                >
+                                    🎙️ {t('Talk')} ↗
+                                </a>
+                            )}
+                            <p className="detail__note">
+                                {talk.secure
+                                    ? t(
+                                          'Opens a page that sends your microphone to the camera until you close it. Wakes the camera.',
+                                      )
+                                    : t(
+                                          'Talking through the camera needs HTTPS: turn it on for the player in the settings of eufy-next.',
+                                      )}
+                            </p>
+                        </div>
+                    )}
                     {camera.enabled?.write && (
                         <Toggle
                             state={camera.enabled}
@@ -485,9 +566,243 @@ export function CameraSheet({ camera, onClose }: { camera: SvCamera; onClose: ()
                     )}
                     {station?.guardMode && <StationRow station={station} />}
                 </div>
+                {(camera.recording || camera.clip) && (
+                    <div className="camera__videos">
+                        <h3 className="info__subtitle">{t('Videos')}</h3>
+                        {camera.recording && (
+                            <CameraVideo
+                                video={camera.recording}
+                                title={t('Recording of the last event')}
+                                action={t('Load recording')}
+                                busy={t('Loading recording …')}
+                                disabled={info.disabled}
+                            />
+                        )}
+                        {camera.clip && (
+                            <CameraVideo
+                                video={camera.clip}
+                                title={t('Clip')}
+                                action={t('Record clip')}
+                                busy={t('Recording clip …')}
+                                hint={
+                                    info.battery !== undefined
+                                        ? t('Wakes the battery camera – use sparingly.')
+                                        : undefined
+                                }
+                                disabled={info.disabled}
+                            />
+                        )}
+                    </div>
+                )}
+                {events.length > 0 && (
+                    <div className="camera__videos">
+                        <h3 className="info__subtitle">{t('Recent events')}</h3>
+                        <CameraEvents events={events} />
+                    </div>
+                )}
                 {camera.settings && camera.settings.length > 0 && <CameraSettings settings={camera.settings} />}
             </div>
         </Sheet>
+    );
+}
+
+/** Zoomfaktor; zeigt den zuletzt gesendeten, die Kamera meldet ihren nicht */
+function ZoomControl({ zoom }: { zoom: SvStateRef }): React.JSX.Element {
+    const { states } = useConnection();
+    const current = Number(states[zoom.id]?.val);
+    return (
+        <div
+            className="segmented camera__zoom"
+            role="group"
+            aria-label={t('Zoom')}
+        >
+            {zoomFactors(zoom).map(f => (
+                <button
+                    key={f}
+                    type="button"
+                    aria-label={t('Zoom {n}×', { n: f })}
+                    aria-pressed={current === f}
+                    className={current === f ? 'segmented--active' : ''}
+                    onClick={() => connection.setState(zoom.id, f)}
+                >
+                    {f}×
+                </button>
+            ))}
+        </div>
+    );
+}
+
+/** Aufnahme der Kamera oder Clip: Taste, Fortschritt, Fehler und das letzte Video */
+function CameraVideo({
+    video,
+    title,
+    action,
+    busy,
+    hint,
+    disabled,
+}: {
+    video: SvCameraVideo;
+    title: string;
+    action: string;
+    busy: string;
+    hint?: string;
+    disabled: boolean;
+}): React.JSX.Element | null {
+    const { states } = useConnection();
+    const info = videoInfo(video, states);
+    const [failed, setFailed] = useState<string | undefined>();
+    if (disabled && !info.src) {
+        return null;
+    }
+    return (
+        <div className="camera__video">
+            {!disabled && (
+                <button
+                    type="button"
+                    className="action"
+                    disabled={info.busy}
+                    onClick={() => connection.setState(video.start.id, true)}
+                >
+                    {info.busy ? busy : action}
+                </button>
+            )}
+            {hint && !disabled && <p className="detail__note">{hint}</p>}
+            {info.error && !info.busy && (
+                <p
+                    className="detail__note"
+                    role="alert"
+                >
+                    {t('That did not work: {error}', { error: info.error })}
+                </p>
+            )}
+            {info.src && (
+                <>
+                    {failed === info.src ? (
+                        <p className="detail__note">
+                            {t('This browser cannot play the video (the camera may record in H.265).')}
+                        </p>
+                    ) : (
+                        <video
+                            key={info.src}
+                            className="camera__big"
+                            src={info.src}
+                            controls
+                            playsInline
+                            preload="metadata"
+                            aria-label={title}
+                            onError={() => setFailed(info.src)}
+                        />
+                    )}
+                    <p className="detail__note">
+                        {title}
+                        {info.ts ? ` · ${eventTime(info.ts)}` : ''}
+                        <a
+                            className="linkbtn"
+                            href={info.src}
+                            target="_blank"
+                            rel="noreferrer"
+                        >
+                            {t('Open video')} ↗
+                        </a>
+                    </p>
+                </>
+            )}
+        </div>
+    );
+}
+
+/** So viele Ereignisse zeigt die Liste zuerst */
+const EVENTS_SHOWN = 6;
+
+/**
+ * Letzte Ereignisse mit Bild; Antippen vergrößert das Bild. `onOpen`: führt von dort zur Kamera (Liste aller Kameras).
+ */
+export function CameraEvents({
+    events,
+    onOpen,
+}: {
+    events: CameraEvent[];
+    onOpen?: (cameraId: string) => void;
+}): React.JSX.Element {
+    const [all, setAll] = useState(false);
+    const [selected, setSelected] = useState<string | undefined>();
+    const list = all ? events : events.slice(0, EVENTS_SHOWN);
+    return (
+        <>
+            <ul className="camera__events">
+                {list.map(e => {
+                    const big = selected === e.key;
+                    const cameraId = e.cameraId;
+                    return (
+                        <li
+                            key={e.key}
+                            className={big ? 'camera__event camera__event--big' : 'camera__event'}
+                        >
+                            <button
+                                type="button"
+                                className="camera__eventbtn"
+                                aria-expanded={big}
+                                onClick={() => setSelected(big ? undefined : e.key)}
+                            >
+                                <CameraImage
+                                    className="camera__eventimg"
+                                    src={e.image}
+                                    alt={`${e.label} ${e.name}`}
+                                />
+                                <span className="camera__eventtext">
+                                    <strong>{e.label}</strong>
+                                    <small>{[onOpen && e.name, eventTime(e.ts)].filter(Boolean).join(' · ')}</small>
+                                </span>
+                            </button>
+                            {big && onOpen && cameraId && (
+                                <button
+                                    type="button"
+                                    className="action action--small"
+                                    onClick={() => onOpen(cameraId)}
+                                >
+                                    {t('Open camera')}
+                                </button>
+                            )}
+                        </li>
+                    );
+                })}
+            </ul>
+            {events.length > EVENTS_SHOWN && (
+                <button
+                    type="button"
+                    className="linkbtn"
+                    onClick={() => setAll(!all)}
+                >
+                    {all ? t('Show fewer') : t('Show all {n}', { n: events.length })}
+                </button>
+            )}
+        </>
+    );
+}
+
+/** Ereignisliste aller Kameras; öffnet die Kamera als Sheet */
+export function CameraEventList({
+    events,
+    cameras,
+}: {
+    events: CameraEvent[];
+    cameras: SvCamera[];
+}): React.JSX.Element {
+    const [open, setOpen] = useState<string | undefined>();
+    const camera = cameras.find(c => c.id === open);
+    return (
+        <>
+            <CameraEvents
+                events={events}
+                onOpen={setOpen}
+            />
+            {camera && (
+                <CameraSheet
+                    camera={camera}
+                    onClose={() => setOpen(undefined)}
+                />
+            )}
+        </>
     );
 }
 

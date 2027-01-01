@@ -1,6 +1,7 @@
 import { getLanguage, t } from '../../../src/shared/i18n';
 import type { SvDevice } from '../../../src/shared/protocol';
-import { CameraGrid, StationRow } from '../components/Cameras';
+import { cameraEvents } from '../cameras';
+import { CameraEventList, CameraGrid, StationRow } from '../components/Cameras';
 import { CustomSections, type SectionDef } from '../components/CustomSections';
 import { DeviceTile } from '../components/DeviceTile';
 import { Icon } from '../components/Icon';
@@ -55,6 +56,7 @@ export function SecurityView(): React.JSX.Element {
     }
     const devices = visibleDevices(model, false);
     const cameras = model.cameras || [];
+    const events = cameraEvents(model, states);
     const stations = modeStations(model);
     const allStations = model.securityStations || [];
     const mode = securityMode(stations, states);
@@ -139,6 +141,29 @@ export function SecurityView(): React.JSX.Element {
                     </h2>
                     <CameraGrid cameras={cameras} />
                 </section>
+            ) : null,
+        },
+        {
+            key: 'events',
+            label: t('Recent events'),
+            node: events.length ? (
+                <section
+                    className="group"
+                    aria-labelledby="sec-events"
+                >
+                    <h2
+                        id="sec-events"
+                        className="subtitle"
+                    >
+                        🕑 {t('Recent events')} <span className="group__count">{events.length}</span>
+                    </h2>
+                    <CameraEventList
+                        events={events}
+                        cameras={cameras}
+                    />
+                </section>
+            ) : model.cameraEvents ? (
+                placeholder(t('Doorbell, persons and motion of the cameras appear here with their pictures.'))
             ) : null,
         },
         {

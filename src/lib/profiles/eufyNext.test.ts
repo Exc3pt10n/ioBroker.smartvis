@@ -1,6 +1,6 @@
 import { expect } from 'chai';
 import { discover } from '../discovery';
-import { eufyNextTree } from '../fixtures/eufyNext';
+import { eufyNext017Tree, eufyNextTree } from '../fixtures/eufyNext';
 
 describe('profile: eufy-next (eufy v6 cloud)', () => {
     const tree = eufyNextTree();
@@ -183,5 +183,43 @@ describe('profile: eufy-next (eufy v6 cloud)', () => {
         expect(cam('Garten').light?.id).to.equal(`${cam('Garten').id}.light.isOn`);
         expect(cam('Garten').signal?.id).to.equal(`${cam('Garten').id}.camera.wifiRssi`);
         expect(cam('Wohnzimmer').signal).to.equal(undefined);
+    });
+
+    it('eufy-next 0.17: Clip, Aufnahme, Zoom, Gegensprechen, Personenname und Ereignisliste', () => {
+        const res = discover(eufyNext017Tree().objects, { language: 'de', ignoreAdapters: [] });
+        const found = (name: string): (typeof cameras)[number] => res.model.cameras!.find(c => c.name === name)!;
+        const garden = found('Garten');
+        const living = found('Wohnzimmer');
+        expect(res.model.devices).to.have.length(0);
+        expect(garden.liveEndsUnwatched).to.equal(true);
+        expect(garden.clip?.start.id).to.equal(`${garden.id}.clip.record`);
+        expect(garden.recording?.start.id).to.equal(`${garden.id}.recording.load`);
+        expect(garden.zoom).to.equal(undefined);
+        expect(living.recording).to.equal(undefined);
+        expect(living.zoom?.id).to.equal(`${living.id}.ptz.zoom`);
+        for (const id of [garden.clip!.start.id, garden.recording!.start.id, living.zoom!.id]) {
+            expect(res.writableIds.has(id), id).to.equal(true);
+        }
+        // Alles Angezeigte muss abonniert sein, sonst kommt es nie in der App an
+        expect(res.stateIds).to.include.members([
+            'eufy-next.0.info.recentEvents',
+            `${garden.id}.clip.recording`,
+            `${garden.id}.clip.url`,
+            `${garden.id}.clip.updated`,
+            `${garden.id}.clip.error`,
+            `${garden.id}.recording.loading`,
+            `${garden.id}.recording.eventTime`,
+            `${garden.id}.speaker.talkUrl`,
+            `${garden.id}.events.personDetected.personName`,
+            `${garden.id}.events.motion.lastTriggered`,
+            `${living.id}.ptz.zoom`,
+        ]);
+        expect(res.writableIds.has(`${garden.id}.speaker.play`)).to.equal(false);
+        expect(res.writableIds.has('eufy-next.0.info.recentEvents')).to.equal(false);
+        expect(res.model.cameraEvents?.map(r2 => r2.id)).to.deep.equal(['eufy-next.0.info.recentEvents']);
+        // Ältere Versionen: nichts davon
+        expect(r.model.cameraEvents).to.equal(undefined);
+        expect(cam('Garten').clip).to.equal(undefined);
+        expect(cam('Garten').liveEndsUnwatched).to.equal(undefined);
     });
 });

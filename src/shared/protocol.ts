@@ -364,12 +364,45 @@ export interface SvCamera {
     panRight?: SvStateRef;
     tiltUp?: SvStateRef;
     tiltDown?: SvStateRef;
+    /** Zoomfaktor, 1 = normal (eufy-next ≥ 0.15: zuletzt gesendeter Wert, die Kamera meldet ihren Zoom nicht) */
+    zoom?: SvStateRef;
+    /** Name der zuletzt erkannten Person, leer = unbekannt (eufy-next ≥ 0.17 mit HomeBase 3); gilt, solange `person` an ist */
+    personName?: SvStateRef;
+    /**
+     * Zeitpunkte der letzten Ereignisse (ms, je Art ein State). Ohne sie gilt die Zeit des Ereignisbilds – die ändert
+     * sich aber auch durch Standbilder ohne Ereignis (Livestream, "Aktuelles Bild").
+     */
+    eventTimes?: SvStateRef[];
+    /** Der Adapter beendet einen Livestream ohne Zuschauer selbst (eufy-next ≥ 0.14) */
+    liveEndsUnwatched?: boolean;
+    /** Kurzer Clip aus dem Livestream (eufy-next ≥ 0.14) */
+    clip?: SvCameraVideo;
+    /** Aufnahme der Kamera vom letzten Ereignis (eufy-next ≥ 0.16, HomeBase 2/3) */
+    recording?: SvCameraVideo;
+    /** Seite, die das Mikrofon des Browsers an die Kamera sendet, solange sie offen ist (eufy-next ≥ 0.17, Option) */
+    talkUrl?: SvStateRef;
     /** Station mit Sicherheitsmodus, zu der die Kamera gehört */
     stationId?: string;
     /** Einstellungen der Kamera (nur, was das Gerät anbietet), Wertelisten auf Deutsch */
     settings?: SvCameraSetting[];
     /** Standbild aus dem letzten Livestream (von SmartVis gespeichert) – Bild der Kachel */
     snapshot?: { url: string; ts: number };
+}
+
+/** Video einer Kamera, das der Adapter auf Tastendruck im ioBroker-Dateispeicher ablegt (jeweils nur das letzte) */
+export interface SvCameraVideo {
+    /** Taste: aufnehmen bzw. laden */
+    start: SvStateRef;
+    /** Auftrag läuft */
+    busy?: SvStateRef;
+    /** Pfad im ioBroker-Dateispeicher ("/files/eufy-next.0/…/clip.mp4") */
+    url: SvStateRef;
+    /** Zeitpunkt (ms), an dem das Video fertig war */
+    updated?: SvStateRef;
+    /** Zeitpunkt des Ereignisses, das die Aufnahme zeigt (ms) */
+    eventTime?: SvStateRef;
+    /** Warum der letzte Auftrag scheiterte, sonst leer */
+    error?: SvStateRef;
 }
 
 /** Einstellung einer Kamera (Schalter, Auswahl oder Zahl) */
@@ -820,6 +853,11 @@ export interface SvModel {
     weatherWarnings?: SvWeatherWarning[];
     /** Kameras und ihre Sicherheitsstationen */
     cameras?: SvCamera[];
+    /**
+     * Listen der letzten Kamera-Ereignisse, je Instanz ein State mit JSON, neueste zuerst (eufy-next ≥ 0.16):
+     * `[{ time, device, name, event, image }]`; `device` ist der letzte Teil der Kamera-ID
+     */
+    cameraEvents?: SvStateRef[];
     /** Web-Component-Kacheln (ausgeblendete nur mit hidden markiert) */
     tiles?: SvTile[];
     /** Aktions-Kacheln (feste Schreibbefehle, ausgeblendete nur mit hidden markiert) */

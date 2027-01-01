@@ -11,14 +11,17 @@ declare global {
     }
 }
 
+/** Globale der Seite, ohne DOM-Typen (die Unit-Tests laufen ohne Browser) */
+const page = globalThis as { io?: unknown; smartvisDevServer?: boolean; location?: { search: string } };
+
 /** Entwicklungs-Server ohne ioBroker: eigener WebSocket statt des Sockets von web */
 export function onDevServer(): boolean {
-    return window.smartvisDevServer === true;
+    return page.smartvisDevServer === true;
 }
 
 /** Socket-Bibliothek von web ist geladen */
 export function hasWebSocketLib(): boolean {
-    return typeof window.io !== 'undefined';
+    return typeof page.io !== 'undefined';
 }
 
 /**
@@ -36,7 +39,7 @@ export function webUrl(path: string, devServer = onDevServer()): string {
 }
 
 /** Instanz, mit der die App spricht: smartvis.0 oder die aus "?instance=N" */
-export function instanceId(search = window.location.search): string {
+export function instanceId(search = page.location?.search ?? ''): string {
     const n = new URLSearchParams(search).get('instance');
     return `smartvis.${n && /^\d+$/.test(n) ? n : '0'}`;
 }
